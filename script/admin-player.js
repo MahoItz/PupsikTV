@@ -1,6 +1,5 @@
 const KINOPOISK_SEARCH_URL =
   "https://kinopoiskapiunofficial.tech/api/v2.1/films/search-by-keyword";
-const ORDER_PLAYER_API_URL = "https://fbphdplay.top/api/players?kinopoisk=";
 const ORDER_PLAYER_DEFAULT_TYPE = "Alloha";
 const ORDER_PLAYER_EXTERNAL_BASE_URL = "https://fbfree.site/film/";
 const MAX_PLAYER_HISTORY = 15;
@@ -597,6 +596,12 @@ async function loadPlayerForMovie(movie) {
 
   const sourceSelect = document.getElementById("adminPlayerSourceSelect");
   const translationSelect = document.getElementById("adminPlayerTranslationSelect");
+  for (const select of [sourceSelect, translationSelect]) {
+    if (!select) continue;
+    select.innerHTML = "";
+    select.disabled = true;
+    select.onchange = null;
+  }
   const sourceControl = sourceSelect?.closest(".order-player-control") || null;
   const translationControl = translationSelect?.closest(".order-player-control") || null;
   const titleEl = document.getElementById("adminPlayerTitle");
@@ -609,7 +614,10 @@ async function loadPlayerForMovie(movie) {
   applyPlayerUrl("");
 
   try {
-    const response = await fetch(`${ORDER_PLAYER_API_URL}${kpId}`);
+    const response = await fetch(
+      window.Pupsik.apiUrl(`/api/external?provider=players&kinopoisk=${encodeURIComponent(kpId)}`),
+      { signal: AbortSignal.timeout(15000) }
+    );
     if (!response.ok) {
       throw Object.assign(
         new Error(`Player request failed: ${response.status}`),
@@ -622,6 +630,7 @@ async function loadPlayerForMovie(movie) {
     if (!providers.length) throw new Error("No providers in response");
 
     populateSelect(sourceSelect, providers, (item, index) => item?.type || `Источник ${index + 1}`);
+    if (sourceSelect) sourceSelect.disabled = providers.length <= 1;
     if (sourceControl) sourceControl.style.display = providers.length > 1 ? "" : "none";
 
     const defaultProviderIndex = providers.findIndex(

@@ -12,6 +12,7 @@ const ALLOWED_HOST_SUFFIXES = [
   'images.boosty.to',
 ];
 const ALLOWED_PROVIDERS = [
+  'players',
   'poster-proxy',
   'steamgriddb',
   'tmdb',
@@ -747,6 +748,41 @@ async function handleIgdb(req, res) {
   }
 }
 
+async function handlePlayers(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  const id = req.query?.kinopoisk;
+  if (typeof id !== 'string' || !/^[1-9]\d{0,9}$/.test(id)) {
+    return res.status(400).json({ error: 'Invalid Kinopoisk ID' });
+  }
+
+  try {
+    // Fixed destination and disabled redirects keep this from becoming an open proxy.
+    const response = await fetch(
+      `https://fbphdplay.top/api/players?kinopoisk=${id}`,
+      { redirect: 'error', signal: AbortSignal.timeout(10000) }
+    );
+    if (!response.ok) {
+      await response.body?.cancel();
+      return res.status(502).json({ error: 'Player service unavailable' });
+    }
+    const payload = await response.json();
+    return res.status(200).json(payload);
+  } catch (error) {
+    const timedOut =
+      error.name === 'TimeoutError' || error.name === 'AbortError';
+    console.error('[players] Lookup failed', { name: error.name });
+    return res.status(timedOut ? 504 : 502).json({
+      error: timedOut
+        ? 'Player service timed out'
+        : 'Player service unavailable',
+    });
+  }
+}
+
 module.exports = async function handler(req, res) {
   const provider = String(req.query?.provider || '')
     .trim()
@@ -757,6 +793,10 @@ module.exports = async function handler(req, res) {
       error: 'Unknown external provider',
       allowedProviders: ALLOWED_PROVIDERS,
     });
+  }
+
+  if (provider === 'players') {
+    return handlePlayers(req, res);
   }
 
   if (provider === 'poster-proxy') {

@@ -826,7 +826,6 @@ function deriveKinopoiskIdFromOrder(order) {
   return order.kinopoiskId || null;
 }
 
-const ORDER_PLAYER_API_URL = "https://fbphdplay.top/api/players?kinopoisk=";
 const ORDER_PLAYER_DEFAULT_TYPE = "Alloha";
 const ORDER_PLAYER_EXTERNAL_BASE_URL = "https://fbfree.site/film/";
 
@@ -968,6 +967,12 @@ async function openOrderOnReyohoho(order) {
     "orderPlayerTranslationSelect"
   );
   const externalLink = document.getElementById("orderPlayerOpenExternal");
+  for (const select of [sourceSelect, translationSelect]) {
+    if (!select) continue;
+    select.innerHTML = "";
+    select.disabled = true;
+    select.onchange = null;
+  }
   const sourceControl = sourceSelect
     ? sourceSelect.closest(".order-player-control")
     : null;
@@ -990,7 +995,10 @@ async function openOrderOnReyohoho(order) {
   }
 
   try {
-    const response = await fetch(`${ORDER_PLAYER_API_URL}${kpId}`);
+    const response = await fetch(
+      window.Pupsik.apiUrl(`/api/external?provider=players&kinopoisk=${encodeURIComponent(kpId)}`),
+      { signal: AbortSignal.timeout(15000) }
+    );
     if (!response.ok) {
       throw new Error(`Player request failed: ${response.status}`);
     }
@@ -1007,6 +1015,7 @@ async function openOrderOnReyohoho(order) {
       providers,
       (item, index) => item?.type || `Источник ${index + 1}`
     );
+    if (sourceSelect) sourceSelect.disabled = providers.length <= 1;
 
     if (sourceControl) {
       sourceControl.style.display = providers.length > 1 ? "" : "none";
