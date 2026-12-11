@@ -210,6 +210,60 @@ test('cancelled requests and opaque third-party errors stay silent', () => {
   assert.equal(ui.banner(), null);
 });
 
+function brokenImage() {
+  return {
+    tagName: 'IMG',
+    isConnected: true,
+    complete: true,
+    naturalWidth: 0,
+  };
+}
+
+test('image errors wait for fallback handlers and pending retries', () => {
+  const ui = setup();
+  const image = brokenImage();
+  ui.emit('error', { target: image });
+  assert.equal(ui.notices().length, 0);
+  // The target handler starts a retry after the window capture listener.
+  image.complete = false;
+  ui.tick(2000);
+  assert.equal(ui.notices().length, 0);
+  image.complete = true;
+  image.naturalWidth = 440;
+  ui.emit('load', { target: image });
+  ui.tick(2000);
+  assert.equal(ui.notices().length, 0);
+});
+
+test('successful fallbacks and removed images do not produce stale warnings', () => {
+  const ui = setup();
+  const recovered = brokenImage();
+  const removed = brokenImage();
+  ui.emit('error', { target: recovered });
+  ui.emit('error', { target: removed });
+  recovered.naturalWidth = 440;
+  removed.isConnected = false;
+  ui.tick(2000);
+  assert.equal(ui.notices().length, 0);
+});
+
+test('terminal image failures warn once and clear when all images recover', () => {
+  const ui = setup();
+  const first = brokenImage();
+  const second = brokenImage();
+  ui.emit('error', { target: first });
+  ui.emit('error', { target: second });
+  ui.tick(2000);
+  assert.equal(ui.notices().length, 1);
+  assert.match(ui.messages()[0], /Некоторые изображения не загрузились/);
+  first.naturalWidth = 440;
+  ui.emit('load', { target: first });
+  assert.equal(ui.notices().length, 1);
+  second.naturalWidth = 440;
+  ui.emit('load', { target: second });
+  assert.equal(ui.notices().length, 0);
+});
+
 test('HTTP, timeout and permission errors are actionable without leaking server payloads', () => {
   const ui = setup();
   const describe = ui.context.PupsikProblems.describe;

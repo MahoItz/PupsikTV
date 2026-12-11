@@ -81,8 +81,53 @@ function showToastNotification(message, type = 'success', options = {}) {
 
 globalThis.PupsikProblems = (() => {
   const critical = new Map();
+  const failedImages = new Set();
+  const imageChecks = new WeakMap();
   let banner;
   let bannerObserver;
+
+  function clearRecoveredImages() {
+    for (const image of failedImages) {
+      if (!image.isConnected || !image.complete || image.naturalWidth > 0)
+        failedImages.delete(image);
+    }
+    if (!failedImages.size)
+      activeToasts.find((entry) => entry.key === 'image-load')?.dismiss();
+  }
+
+  function checkImageFailure(image) {
+    clearTimeout(imageChecks.get(image));
+    // Capture runs before the image's own fallback/retry handler. Give that
+    // handler time to replace the source, then inspect the current request.
+    imageChecks.set(
+      image,
+      setTimeout(() => {
+        imageChecks.delete(image);
+        clearRecoveredImages();
+        if (!image.isConnected || !image.complete || image.naturalWidth > 0)
+          return;
+        failedImages.add(image);
+        report(
+          'image-load',
+          'Некоторые изображения не загрузились. Текстовые данные доступны; попробуйте обновить страницу позже.',
+          null,
+          { type: 'warning', detail: false, cooldown: 60000 }
+        );
+      }, 1500)
+    );
+  }
+
+  window.addEventListener(
+    'load',
+    (event) => {
+      const image = event.target;
+      if (image?.tagName !== 'IMG') return;
+      clearTimeout(imageChecks.get(image));
+      imageChecks.delete(image);
+      clearRecoveredImages();
+    },
+    true
+  );
 
   function describe(error, fallback = 'Повторите попытку позже.') {
     if (navigator.onLine === false)
@@ -252,12 +297,7 @@ globalThis.PupsikProblems = (() => {
             { type: 'warning', detail: false, cooldown: 60000 }
           );
         } else if (tag === 'IMG') {
-          report(
-            'image-load',
-            'Некоторые изображения не загрузились. Текстовые данные доступны; попробуйте обновить страницу позже.',
-            null,
-            { type: 'warning', detail: false, cooldown: 60000 }
-          );
+          checkImageFailure(target);
         } else if (
           (tag === 'AUDIO' || tag === 'VIDEO') &&
           target.error?.code !== 1
