@@ -73,8 +73,157 @@ body {
     min-height: 44px;
 }
 
+/* Two independent strands leave room for the mascot and social links. */
+.header-garlands {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    --garland-clearance: clamp(110px, 12vw, 160px);
+}
+
+[data-site-theme="new-year"] .header-garlands {
+    display: block;
+}
+
+.header-garlands__symbols {
+    position: absolute;
+}
+
+.header-garland {
+    position: absolute;
+    top: 4px;
+    height: 44px;
+}
+
+.header-garland--left {
+    left: 20px;
+    width: calc(50% - var(--garland-clearance) - 20px);
+}
+
+.header-garland--right {
+    right: 20px;
+    width: calc(50% - var(--garland-clearance) - 20px);
+}
+
+.header-garland__wire {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke: #89839e;
+    stroke-opacity: 0.65;
+    stroke-width: 1;
+}
+
+.header-garland__wire path {
+    vector-effect: non-scaling-stroke;
+}
+
+.header-garland__lamp {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: 11px;
+    height: 19.25px;
+    overflow: visible;
+    transform: translateX(-50%);
+    color: var(--light);
+    filter: drop-shadow(0 0 3px currentColor) drop-shadow(0 0 8px currentColor);
+    animation:
+        garland-breathe calc(var(--duration) * 0.48) ease-in-out var(--delay) infinite,
+        garland-colors calc(var(--duration) * 1.9) ease-in-out calc(var(--delay) * 1.7) infinite;
+}
+
+.header-garland__lamp:nth-of-type(3n) {
+    animation-direction: alternate, reverse;
+}
+
+.header-garland__lamp:nth-of-type(3n + 1) {
+    animation-direction: reverse, alternate;
+}
+
+@keyframes garland-breathe {
+    0%, 100% {
+        opacity: 0.25;
+        filter: brightness(0.65) drop-shadow(0 0 1px currentColor) drop-shadow(0 0 2px currentColor);
+    }
+
+    40%, 60% {
+        opacity: 1;
+        filter: brightness(1.45) drop-shadow(0 0 3px currentColor) drop-shadow(0 0 10px currentColor);
+    }
+}
+
+@keyframes garland-colors {
+    0%, 100% {
+        color: var(--light);
+    }
+
+    25% {
+        color: #b7e7ff;
+    }
+
+    50% {
+        color: #d4bbff;
+    }
+
+    75% {
+        color: #ffc4dc;
+    }
+
+    90% {
+        color: #ffe1aa;
+    }
+}
+
+@media (max-width: 1000px) {
+    .header-garland {
+        top: -20px;
+        height: 28px;
+    }
+
+    .header-garland--right {
+        right: 20px;
+        width: calc(50% - var(--garland-clearance) - 20px);
+    }
+
+    .header-garland__lamp {
+        width: 8px;
+        height: 14px;
+    }
+
+    .header-garland__lamp--detail {
+        display: none;
+    }
+}
+
+@media (max-width: 600px) {
+    .header-garland {
+        top: 4px;
+        height: 30px;
+    }
+
+    .header-garland--left {
+        left: 14px;
+        width: calc(50% - var(--garland-clearance) - 14px);
+    }
+
+    .header-garland--right {
+        right: 14px;
+        width: calc(50% - var(--garland-clearance) - 14px);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .site-snow {
         display: none;
+    }
+
+    .header-garland__lamp {
+        animation: none;
+        opacity: 0.85;
     }
 }
