@@ -800,6 +800,7 @@ async function initPage() {
     renderRecentMovies(currentHistory);
 
     setupSearchEvents();
+    window.PupsikHolidayMovies?.init({ openMovie: openPlayerMovie });
     document.getElementById("adminPlayerHistory")?.addEventListener("toggle", event => {
       if (event.target.open) ensureHistoryLoaded();
     });

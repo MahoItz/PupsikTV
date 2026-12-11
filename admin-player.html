@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="style/autocomplete.css">
   <link rel="stylesheet" href="style/modals.css">
   <link rel="stylesheet" href="style/admin-player.css">
+  <link rel="stylesheet" href="style/holiday-movies.css?v=20261211-1">
   <link rel="stylesheet" href="style/selects.css?v=20261027-1">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
@@ -100,6 +101,46 @@
         </section>
       </div>
 
+      <section id="holidayMovies" class="holiday-movies" aria-labelledby="holidayMoviesTitle" hidden>
+        <div class="holiday-movies__header">
+          <div>
+            <h2 id="holidayMoviesTitle"><i class="fa-solid fa-tree" aria-hidden="true"></i> Новогодняя коллекция <span id="holidayMoviesCount" class="holiday-movies__count"></span></h2>
+            <p>Любимые фильмы для зимних вечеров</p>
+          </div>
+          <button id="holidayMoviesAdd" class="holiday-movies__add" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Добавить фильм</span></button>
+        </div>
+        <p id="holidayMoviesStatus" class="holiday-movies__status" role="status" aria-live="polite"></p>
+        <button id="holidayMoviesRetry" class="holiday-movies__text-button" type="button" hidden>Повторить загрузку</button>
+        <div id="holidayMoviesGrid" class="holiday-movies__grid"></div>
+        <button id="holidayMoviesMore" class="holiday-movies__text-button" type="button" hidden>Показать все</button>
+        <div id="holidayMoviesUndo" class="holiday-movies__undo" hidden>
+          <span id="holidayMoviesUndoText" role="status"></span>
+          <button id="holidayMoviesUndoButton" class="holiday-movies__text-button" type="button">Отменить</button>
+        </div>
+      </section>
+
+      <dialog id="holidayMoviesDialog" class="holiday-movies-dialog" aria-labelledby="holidayMoviesDialogTitle" aria-describedby="holidayMoviesDialogHint">
+        <div class="holiday-movies-dialog__header">
+          <h2 id="holidayMoviesDialogTitle">Добавить в коллекцию</h2>
+          <button id="holidayMoviesClose" class="holiday-movies-dialog__close" type="button" aria-label="Закрыть"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <p id="holidayMoviesDialogHint">Найдите фильм и добавьте его к новогодним вечерам.</p>
+        <label for="holidayMoviesSearch">Название фильма</label>
+        <div class="holiday-movies-dialog__search input-with-btn">
+          <input id="holidayMoviesSearch" class="search-input" type="search" placeholder="Например, Один дома" autocomplete="off">
+          <button id="holidayMoviesSearchButton" class="search-btn" type="button" aria-label="Найти фильм"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button>
+        </div>
+        <div id="holidayMoviesResultsContainer" class="holiday-movies-dialog__results" style="display:none;">
+          <div id="holidayMoviesResults" class="autocomplete-list"></div>
+        </div>
+        <div id="holidayMoviesSelection" class="holiday-movies-dialog__selection" hidden>
+          <img id="holidayMoviesSelectedPoster" alt="">
+          <div><strong id="holidayMoviesSelectedTitle"></strong><span id="holidayMoviesSelectedYear"></span></div>
+          <button id="holidayMoviesConfirm" class="holiday-movies__add" type="button">Добавить</button>
+        </div>
+        <p id="holidayMoviesDialogStatus" class="holiday-movies__status" role="status" aria-live="polite"></p>
+      </dialog>
+
       <details id="adminPlayerHistory" class="admin-player-history">
         <summary class="admin-player-history__header">
           <span class="admin-player-history__title"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> История просмотра</span>
@@ -125,7 +166,8 @@
 
   <script src="script/admin-session.js" defer></script>
     <script src="script/media-search.js" defer></script>
-  <script src="script/admin-player.js" defer></script>
+  <script src="script/admin-player.js?v=20261211-holiday-1" defer></script>
+  <script src="script/holiday-movies.js?v=20261211-order-reversed-3" defer></script>
   <script src="script/admin-navigation.js?v=20261007-admin-nav-2" defer></script>
 </body>
 
