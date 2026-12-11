@@ -475,6 +475,36 @@ function debounce(func, delay) {
   };
 }
 
+function toggleSettingsPanel(forceState) {
+  if (!settingsPanel) return;
+  const nextState = typeof forceState === "boolean"
+    ? forceState : !settingsPanel.classList.contains("open");
+  settingsPanel.classList.toggle("open", nextState);
+  settingsPanel.setAttribute("aria-hidden", String(!nextState));
+  settingsPanel.toggleAttribute("inert", !nextState);
+  settingsToggleButton?.classList.toggle("is-active", nextState);
+  settingsToggleButton?.setAttribute("aria-expanded", String(nextState));
+  if (nextState) {
+    document.getElementById("siteThemeSelect")?.focus();
+    if (isAdmin) {
+      void ensureCatalogLoaded("settings").then((loaded) => {
+        if (loaded && settingsPanel.classList.contains("open") && typeof refreshKpQuota === "function") refreshKpQuota();
+      });
+    }
+  } else if (settingsPanel.contains(document.activeElement)) {
+    const menuHidden = topLeftActionsMenu?.hasAttribute("hidden") && topLeftActionsMenu.contains(settingsToggleButton);
+    (menuHidden ? topLeftActionsToggle : settingsToggleButton)?.focus();
+  }
+}
+
+function initSiteSettings() {
+  settingsPanel = document.getElementById("settingsPanel");
+  settingsToggleButton = document.getElementById("settingsToggleButton");
+  settingsPanelCloseButton = document.getElementById("settingsPanelCloseButton");
+  settingsToggleButton?.addEventListener("click", () => toggleSettingsPanel());
+  settingsPanelCloseButton?.addEventListener("click", closeSettingsPanel);
+}
+
 function closeSettingsPanel() {
   const panel = document.getElementById("settingsPanel");
   if (!panel?.classList.contains("open")) return;
@@ -501,6 +531,7 @@ function closeTopLeftActionsMenu() {
 }
 
 function initTopLeftActionsMenu() {
+  initSiteSettings();
   topLeftActions = document.querySelector(".top-left-actions");
   topLeftActionsToggle = document.getElementById("topLeftActionsToggle");
   topLeftActionsMenu = document.getElementById("topLeftActionsMenu");

@@ -91,7 +91,6 @@ for (const name of [
   'submitRating',
   'submitGameRating',
   'resetForm',
-  'toggleSettingsPanel',
   'checkAiModelsStatus',
   'updateGameOrderStreams',
   'clearPlanDate',

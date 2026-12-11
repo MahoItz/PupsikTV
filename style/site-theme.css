@@ -1,0 +1,24 @@
+/* An isolated background layer keeps snow behind every control and panel. */
+body {
+    isolation: isolate;
+}
+
+.site-snow {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    pointer-events: none;
+}
+
+#siteThemeSelect {
+    width: 100%;
+    min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .site-snow {
+        display: none;
+    }
+}

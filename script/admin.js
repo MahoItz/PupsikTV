@@ -212,46 +212,6 @@ async function deleteGamePosterFromStorage(posterUrl) {
   }
 }
 
-function toggleSettingsPanel(forceState) {
-  if (!settingsPanel) return;
-
-  const isOpen = settingsPanel.classList.contains('open');
-  const nextState = typeof forceState === 'boolean' ? forceState : !isOpen;
-
-  settingsPanel.classList.toggle('open', nextState);
-  settingsPanel.setAttribute('aria-hidden', nextState ? 'false' : 'true');
-  settingsPanel.toggleAttribute('inert', !nextState);
-
-  if (!nextState && settingsPanel.contains(document.activeElement)) {
-    const shouldFocusTopLeftToggle =
-      settingsToggleButton &&
-      topLeftActionsToggle &&
-      topLeftActionsMenu &&
-      topLeftActionsMenu.hasAttribute('hidden') &&
-      topLeftActionsMenu.contains(settingsToggleButton);
-
-    if (shouldFocusTopLeftToggle) {
-      topLeftActionsToggle.focus();
-    } else if (settingsToggleButton) {
-      settingsToggleButton.focus();
-    } else {
-      document.activeElement.blur();
-    }
-  }
-  if (settingsToggleButton) {
-    settingsToggleButton.classList.toggle('is-active', nextState);
-    settingsToggleButton.setAttribute(
-      'aria-expanded',
-      nextState ? 'true' : 'false'
-    );
-  }
-  if (nextState) {
-    void ensureCatalogLoaded('settings').then((loaded) => {
-      if (loaded && settingsPanel.classList.contains('open')) refreshKpQuota();
-    });
-  }
-}
-
 function setAiModelStatus(message) {
   if (!aiModelStatus) {
     aiModelStatus = document.getElementById('aiModelStatusLabel');
@@ -4312,15 +4272,6 @@ function initAdminFeatures() {
   );
   rouletteSpinVolumeValue = document.getElementById('rouletteSpinVolumeValue');
 
-  if (settingsToggleButton && settingsPanel) {
-    settingsToggleButton.addEventListener('click', () => {
-      void runFeatureAction('admin', 'toggleSettingsPanel', []);
-    });
-    settingsToggleButton.setAttribute('aria-expanded', 'false');
-  }
-  if (settingsPanelCloseButton) {
-    settingsPanelCloseButton.addEventListener('click', closeSettingsPanel);
-  }
   if (aiModelSelect) {
     aiModelSelect.addEventListener('change', handleAiModelChange);
   }

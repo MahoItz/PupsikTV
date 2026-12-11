@@ -9,6 +9,8 @@
     <title>Pupsik TV</title>
     <link rel="icon" href="images/Pupsik_TV_Icon.webp">
     <link rel="stylesheet" href="style/base.css">
+    <link rel="stylesheet" href="style/site-theme.css">
+    <script src="script/site-theme.js" defer></script>
     <link rel="stylesheet" href="style/navigation.css">
     <link rel="stylesheet" href="style/loaders.css">
     <link rel="stylesheet" href="style/layout.css">
@@ -58,7 +60,7 @@
         <button id="musicMenuButton" class="music-menu-button" aria-label="Музыка">
             <img src="images/wheel_icon.webp" alt="wheel icon">
         </button>
-        <button id="settingsToggleButton" class="settings-button admin-only" type="button" aria-label="Открыть настройки"
+        <button id="settingsToggleButton" class="settings-button" type="button" aria-label="Открыть настройки"
             aria-expanded="false">
             <i class="fa-solid fa-gear" aria-hidden="true"></i>
         </button>
@@ -2204,6 +2206,17 @@
             </button>
         </div>
         <div class="settings-panel__content">
+            <div class="settings-panel__section">
+                <div class="settings-panel__section-header">
+                    <p class="settings-panel__section-title">Оформление</p>
+                    <p class="settings-panel__section-hint">Немного зимнего настроения — когда захочется</p>
+                </div>
+                <div class="settings-panel__field">
+                    <label for="siteThemeSelect" class="settings-panel__label">Тема сайта</label>
+                    <select id="siteThemeSelect" class="settings-panel__select" aria-describedby="siteThemeHint"></select>
+                    <p id="siteThemeHint" class="settings-panel__section-hint">Тема сохраняется в этом браузере.</p>
+                </div>
+            </div>
             <div class="settings-panel__section admin-only">
                 <div class="settings-panel__section-header">
                     <p class="settings-panel__section-title">Модель для перевода</p>
@@ -2258,7 +2271,7 @@
                     <p id="kpApiStatus" class="settings-panel__status-text"></p>
                 </div>
             </div>
-            <div class="settings-panel__section settings-panel__section--audio">
+            <div class="settings-panel__section settings-panel__section--audio admin-only">
                 <div class="settings-panel__section-header">
                     <p class="settings-panel__section-title">Звуки рулетки</p>
                     <p class="settings-panel__section-hint">Отрегулируйте громкость каждого эффекта</p>
