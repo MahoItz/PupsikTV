@@ -3,6 +3,62 @@ body {
     isolation: isolate;
 }
 
+[data-site-theme="new-year"] body {
+    background-color: #080d1c;
+    background-image: none;
+}
+
+[data-site-theme="new-year"] body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background-image:
+        radial-gradient(ellipse at 12% 18%, rgba(73, 116, 181, 0.16), transparent 52%),
+        radial-gradient(ellipse at 88% 38%, rgba(100, 90, 170, 0.12), transparent 55%),
+        radial-gradient(ellipse at 50% 100%, rgba(82, 150, 198, 0.14), transparent 60%),
+        linear-gradient(180deg, rgba(8, 11, 24, 0.12), rgba(12, 20, 40, 0.25)),
+        url('../images/Back_Ground.webp'),
+        linear-gradient(180deg, #080b18 0%, #0c1428 55%, #101e33 100%);
+    background-size: auto, auto, auto, auto, 100% auto, auto;
+    background-position: center bottom;
+    background-repeat: no-repeat;
+}
+
+[data-site-theme="new-year"] .header-scenery::before {
+    background-image: url('../images/header_bg_NY.webp');
+}
+
+[data-site-theme="new-year"] .main-content :is(.left-panel, .right-panel) {
+    position: relative;
+}
+
+[data-site-theme="new-year"] .main-content :is(.left-panel, .right-panel)::before,
+[data-site-theme="new-year"] .main-content :is(.left-panel, .right-panel)::after {
+    content: '';
+    position: absolute;
+    top: -12px;
+    width: clamp(55.25px, 6.5vw, 91px);
+    aspect-ratio: 1.6;
+    background-repeat: no-repeat;
+    background-size: contain;
+    z-index: 4;
+    pointer-events: none;
+}
+
+[data-site-theme="new-year"] .main-content :is(.left-panel, .right-panel)::before {
+    left: -12.5px;
+    background-image: url('../images/Block_Corner_Left.webp');
+    background-position: top left;
+}
+
+[data-site-theme="new-year"] .main-content :is(.left-panel, .right-panel)::after {
+    right: -12.5px;
+    background-image: url('../images/Block_Corner_Right.webp');
+    background-position: top right;
+}
+
 .site-snow {
     position: fixed;
     inset: 0;

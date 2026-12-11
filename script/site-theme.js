@@ -4,11 +4,12 @@
   const storageKey = 'pupsiktv.site-theme';
   // Add future themes here; each effect returns a cleanup function.
   const themes = new Map([
-    ['default', { label: 'Обычная' }],
-    ['new-year', { label: 'Новогодняя', effect: createSnow }],
+    ['default', { label: 'Обычная', headerMouse: 'images/header_mouse.webp' }],
+    ['new-year', { label: 'Новогодняя', headerMouse: 'images/header_mouse_NY.webp', effect: createSnow }],
   ]);
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const select = document.getElementById('siteThemeSelect');
+  const headerMouse = document.querySelector('#headerLogo .header-mouse');
   let activeTheme;
   let stopEffect;
 
@@ -25,6 +26,7 @@
     stopEffect?.();
     stopEffect = undefined;
     document.documentElement.dataset.siteTheme = activeTheme;
+    if (headerMouse) headerMouse.src = themes.get(activeTheme).headerMouse;
     if (select) select.value = activeTheme;
     if (!motion.matches) stopEffect = themes.get(activeTheme).effect?.();
   }
