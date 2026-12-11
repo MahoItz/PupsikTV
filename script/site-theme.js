@@ -16,6 +16,14 @@
   let loaded = false;
   let saving = false;
 
+  function cacheServerTheme(value) {
+    try {
+      localStorage.setItem('pupsiktv.server-site-theme', value);
+    } catch {
+      // A cache failure must not prevent applying or saving the shared theme.
+    }
+  }
+
   function applyTheme(value, force = false) {
     const nextTheme = themes.has(value) ? value : 'default';
     if (activeTheme === nextTheme && !force) {
@@ -52,6 +60,7 @@
       const data = await response.json();
       if (!themes.has(data.site_theme)) throw new Error('Invalid site theme response');
       applyTheme(data.site_theme);
+      cacheServerTheme(data.site_theme);
       loaded = true;
       if (hint) hint.textContent = 'Общая тема для всех посетителей сайта.';
     } catch (error) {
@@ -78,6 +87,7 @@
       try {
         await persistSettingsPayload({ site_theme: requested });
         applyTheme(requested);
+        cacheServerTheme(requested);
         if (hint) hint.textContent = 'Тема сохранена. Посетители увидят её после обновления страницы.';
       } catch (error) {
         select.value = activeTheme;
@@ -90,7 +100,7 @@
     });
   }
   motion.addEventListener('change', () => applyTheme(activeTheme, true));
-  applyTheme('default');
+  applyTheme(document.documentElement.dataset.siteTheme || 'default');
   updateControl();
   void loadTheme();
 

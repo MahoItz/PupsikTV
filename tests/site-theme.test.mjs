@@ -168,6 +168,8 @@ async function browser({
   theme = 'new-year',
   failSave = false,
   failLoad = false,
+  cachedTheme,
+  storageUnavailable = false,
 } = {}) {
   let requests = 0;
   const writes = [];
@@ -193,16 +195,25 @@ async function browser({
     matchMedia: () => ({ matches: true, addEventListener() {} }),
     addEventListener() {},
   };
-  vm.runInNewContext(read('script/site-theme.js'), {
+  const storage = new Map(
+    cachedTheme ? [['pupsiktv.server-site-theme', cachedTheme]] : []
+  );
+  const context = vm.createContext({
     window,
     document,
     AbortSignal,
     Option: class {},
     console: { warn() {} },
-    // Any attempt to use the old browser preference or add polling fails a test.
+    // The cache is separate from the former per-browser theme preference.
     localStorage: {
-      getItem() {
-        throw new Error('Must use server theme');
+      getItem(key) {
+        if (storageUnavailable) throw new Error('Storage unavailable');
+        assert.equal(key, 'pupsiktv.server-site-theme');
+        return storage.get(key) ?? null;
+      },
+      setItem(key, value) {
+        if (storageUnavailable) throw new Error('Storage unavailable');
+        storage.set(key, value);
       },
     },
     setTimeout: (...args) => timers.push(args),
@@ -217,6 +228,9 @@ async function browser({
       writes.push(JSON.parse(JSON.stringify(value)));
     },
   });
+  vm.runInContext(read('script/theme-bootstrap.js'), context);
+  const initialTheme = document.documentElement.dataset.siteTheme;
+  vm.runInContext(read('script/site-theme.js'), context);
   await new Promise(setImmediate);
   return {
     window,
@@ -226,6 +240,8 @@ async function browser({
     header,
     writes,
     timers,
+    storage,
+    initialTheme,
     requests: () => requests,
   };
 }
@@ -270,4 +286,30 @@ test('a load failure disables saving until the page is refreshed', async () => {
   assert.equal(admin.document.documentElement.dataset.siteTheme, 'default');
   assert.equal(admin.requests(), 1);
   assert.deepEqual(admin.timers, []);
+});
+
+test('cached server theme applies before rendering and a newer server choice replaces it', async () => {
+  const visitor = await browser({ cachedTheme: 'new-year', theme: 'default' });
+  assert.equal(visitor.initialTheme, 'new-year');
+  assert.equal(visitor.document.documentElement.dataset.siteTheme, 'default');
+  assert.equal(visitor.storage.get('pupsiktv.server-site-theme'), 'default');
+  assert.equal(visitor.requests(), 1);
+  assert.deepEqual(visitor.timers, []);
+  const offline = await browser({ cachedTheme: 'new-year', failLoad: true });
+  assert.equal(offline.document.documentElement.dataset.siteTheme, 'new-year');
+});
+
+test('invalid or unavailable cache never prevents loading the shared theme', async () => {
+  for (const options of [
+    { cachedTheme: 'unknown' },
+    { storageUnavailable: true },
+  ]) {
+    const visitor = await browser(options);
+    assert.equal(visitor.initialTheme, undefined);
+    assert.equal(
+      visitor.document.documentElement.dataset.siteTheme,
+      'new-year'
+    );
+    assert.equal(visitor.requests(), 1);
+  }
 });
