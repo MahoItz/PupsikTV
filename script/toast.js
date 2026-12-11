@@ -59,6 +59,9 @@ function showToastNotification(message, type = 'success', options = {}) {
   const entry = {
     key,
     type: normalizedType,
+    updateMessage(message) {
+      label.textContent = message;
+    },
     dismiss() {
       if (removed) return;
       removed = true;
@@ -81,50 +84,97 @@ function showToastNotification(message, type = 'success', options = {}) {
 
 globalThis.PupsikProblems = (() => {
   const critical = new Map();
-  const failedImages = new Set();
-  const imageChecks = new WeakMap();
+  const failedImages = new Map();
+  const imageGraceMs = 5000;
+  let pageLoadedAt = document.readyState === 'complete' ? Date.now() : null;
+  let imageCheckTimer;
   let banner;
   let bannerObserver;
 
-  function clearRecoveredImages() {
-    for (const image of failedImages) {
-      if (!image.isConnected || !image.complete || image.naturalWidth > 0)
+  function scheduleImageCheck() {
+    clearTimeout(imageCheckTimer);
+    if (failedImages.size && pageLoadedAt !== null)
+      imageCheckTimer = setTimeout(checkImages, 1000);
+  }
+
+  function checkImages() {
+    const confirmed = [];
+    let hasNewFailure = false;
+    for (const [image, failure] of failedImages) {
+      const src = image.currentSrc || image.src;
+      // Hidden modal artwork and cards removed during a catalog refresh must
+      // not leave a page-wide warning behind. Pending requests are not failures.
+      if (
+        !image.isConnected ||
+        !src ||
+        image.naturalWidth > 0 ||
+        !image.getClientRects().length ||
+        getComputedStyle(image).visibility === 'hidden'
+      ) {
         failedImages.delete(image);
+        continue;
+      }
+      if (
+        !image.complete ||
+        pageLoadedAt === null ||
+        Date.now() < Math.max(pageLoadedAt, failure.at) + imageGraceMs
+      )
+        continue;
+      confirmed.push(image);
+      if (!failure.reported) {
+        failure.reported = true;
+        hasNewFailure = true;
+        console.warn(
+          '[image-load] Изображение не загрузилось после ожидания.',
+          {
+            src,
+            alt: image.alt || '',
+            id: image.id || '',
+            element: image,
+          }
+        );
+      }
     }
-    if (!failedImages.size)
-      activeToasts.find((entry) => entry.key === 'image-load')?.dismiss();
+    const toast = activeToasts.find((entry) => entry.key === 'image-load');
+    if (!confirmed.length) {
+      toast?.dismiss();
+    } else {
+      const names = confirmed
+        .slice(0, 3)
+        .map((image) => image.alt?.trim() || image.id || 'без названия');
+      const message = `Некоторые изображения не загрузились: ${names.join(', ')}${confirmed.length > 3 ? ` (ещё ${confirmed.length - 3})` : ''}. Текстовые данные доступны; попробуйте обновить страницу позже.`;
+      if (toast) {
+        toast.updateMessage(message);
+      } else if (hasNewFailure) {
+        report('image-load', message, null, {
+          type: 'warning',
+          detail: false,
+          cooldown: 60000,
+        });
+      }
+    }
+    scheduleImageCheck();
   }
 
   function checkImageFailure(image) {
-    clearTimeout(imageChecks.get(image));
-    // Capture runs before the image's own fallback/retry handler. Give that
-    // handler time to replace the source, then inspect the current request.
-    imageChecks.set(
-      image,
-      setTimeout(() => {
-        imageChecks.delete(image);
-        clearRecoveredImages();
-        if (!image.isConnected || !image.complete || image.naturalWidth > 0)
-          return;
-        failedImages.add(image);
-        report(
-          'image-load',
-          'Некоторые изображения не загрузились. Текстовые данные доступны; попробуйте обновить страницу позже.',
-          null,
-          { type: 'warning', detail: false, cooldown: 60000 }
-        );
-      }, 1500)
-    );
+    // Capture precedes the target's fallback/retry handler. Check the final
+    // image state after startup and a grace period following the latest error.
+    failedImages.set(image, { at: Date.now(), reported: false });
+    scheduleImageCheck();
   }
 
   window.addEventListener(
     'load',
     (event) => {
       const image = event.target;
+      if (image === document || image === window) {
+        pageLoadedAt = Date.now();
+        scheduleImageCheck();
+        return;
+      }
       if (image?.tagName !== 'IMG') return;
-      clearTimeout(imageChecks.get(image));
-      imageChecks.delete(image);
-      clearRecoveredImages();
+      failedImages.delete(image);
+      checkImages();
     },
     true
   );

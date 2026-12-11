@@ -8,11 +8,12 @@ const source = readFileSync(
   'utf8'
 );
 
-function setup({ bodyReady = true } = {}) {
+function setup({ bodyReady = true, readyState = 'complete' } = {}) {
   let now = 100000;
   let nextTimer = 0;
   const timers = new Map();
   const listeners = new Map();
+  const warnings = [];
   class Element {
     children = [];
     attrs = {};
@@ -68,7 +69,8 @@ function setup({ bodyReady = true } = {}) {
     listeners.get(name).push(callback);
   }
   const context = vm.createContext({
-    console: { error() {} },
+    console: { error() {}, warn: (...args) => warnings.push(args) },
+    getComputedStyle: () => ({ visibility: 'visible' }),
     navigator: { onLine: true },
     location: { href: 'https://example.com/', origin: 'https://example.com' },
     URL,
@@ -87,6 +89,7 @@ function setup({ bodyReady = true } = {}) {
     clearTimeout: (id) => timers.delete(id),
     addEventListener: listen,
     document: {
+      readyState,
       body: bodyReady ? body : null,
       documentElement: new Element('html'),
       createElement: (tag) => new Element(tag),
@@ -102,13 +105,15 @@ function setup({ bodyReady = true } = {}) {
   const messages = () =>
     notices().map((toast) => toast.children[0].textContent);
   function tick(ms) {
-    now += ms;
-    for (const [id, timer] of [...timers]) {
-      if (timer.at <= now) {
-        timers.delete(id);
-        timer.callback();
-      }
+    const until = now + ms;
+    while (true) {
+      const next = [...timers].sort((a, b) => a[1].at - b[1].at)[0];
+      if (!next || next[1].at > until) break;
+      now = next[1].at;
+      timers.delete(next[0]);
+      next[1].callback();
     }
+    now = until;
   }
   return {
     context,
@@ -117,6 +122,7 @@ function setup({ bodyReady = true } = {}) {
     notices,
     messages,
     tick,
+    warnings,
     banner: () => find(body, 'siteProblemBanner'),
   };
 }
@@ -216,6 +222,9 @@ function brokenImage() {
     isConnected: true,
     complete: true,
     naturalWidth: 0,
+    src: 'https://example.com/poster.webp',
+    alt: 'Тестовый фильм',
+    getClientRects: () => [{}],
   };
 }
 
@@ -253,7 +262,7 @@ test('terminal image failures warn once and clear when all images recover', () =
   const second = brokenImage();
   ui.emit('error', { target: first });
   ui.emit('error', { target: second });
-  ui.tick(2000);
+  ui.tick(6000);
   assert.equal(ui.notices().length, 1);
   assert.match(ui.messages()[0], /Некоторые изображения не загрузились/);
   first.naturalWidth = 440;
@@ -261,6 +270,65 @@ test('terminal image failures warn once and clear when all images recover', () =
   assert.equal(ui.notices().length, 1);
   second.naturalWidth = 440;
   ui.emit('load', { target: second });
+  assert.equal(ui.notices().length, 0);
+});
+
+test('image warnings wait for window load plus five seconds and identify the failure', () => {
+  const ui = setup({ readyState: 'loading' });
+  const image = brokenImage();
+  ui.emit('error', { target: image });
+  ui.tick(20000);
+  assert.equal(ui.notices().length, 0);
+  ui.emit('load', { target: ui.context.document });
+  ui.tick(4999);
+  assert.equal(ui.notices().length, 0);
+  ui.tick(1);
+  assert.match(ui.messages()[0], /Тестовый фильм/);
+  assert.equal(ui.warnings.length, 1);
+  assert.equal(ui.warnings[0][1].src, image.src);
+});
+
+test('hidden, empty and recovered images stay silent after the full grace period', () => {
+  const ui = setup();
+  for (const properties of [
+    { getClientRects: () => [] },
+    { src: '' },
+    { naturalWidth: 440 },
+    { isConnected: false },
+  ]) {
+    ui.emit('error', { target: { ...brokenImage(), ...properties } });
+  }
+  ui.tick(6000);
+  assert.equal(ui.notices().length, 0);
+  assert.equal(ui.warnings.length, 0);
+});
+
+test('a retry gets its own grace period and slow successful requests never warn', () => {
+  const ui = setup();
+  const image = brokenImage();
+  ui.emit('error', { target: image });
+  ui.tick(4000);
+  ui.emit('error', { target: image });
+  ui.tick(4000);
+  assert.equal(ui.notices().length, 0);
+  image.complete = false;
+  ui.tick(20000);
+  assert.equal(ui.notices().length, 0);
+  image.complete = true;
+  image.naturalWidth = 440;
+  ui.emit('load', { target: image });
+  ui.tick(6000);
+  assert.equal(ui.notices().length, 0);
+});
+
+test('warnings disappear when failed cards are removed without a load event', () => {
+  const ui = setup();
+  const image = brokenImage();
+  ui.emit('error', { target: image });
+  ui.tick(6000);
+  assert.equal(ui.notices().length, 1);
+  image.isConnected = false;
+  ui.tick(1000);
   assert.equal(ui.notices().length, 0);
 });
 

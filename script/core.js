@@ -2091,8 +2091,18 @@ function setupPosterLoading(img, options = {}) {
   const scheduleTimeout = () => {
     clearTimer();
     timeoutId = setTimeout(() => {
+      if (!img.isConnected) {
+        clearTimer();
+        return;
+      }
       if (img.complete && img.naturalWidth) {
         clearTimer();
+        return;
+      }
+      // A slow request is still in progress. Replacing src here cancels it,
+      // bypasses the cache and can prevent the original poster from finishing.
+      if (!img.complete) {
+        scheduleTimeout();
         return;
       }
       handleRetry();
@@ -2100,6 +2110,10 @@ function setupPosterLoading(img, options = {}) {
   };
 
   const handleRetry = () => {
+    if (!img.isConnected) {
+      clearTimer();
+      return;
+    }
     if (retries >= POSTER_MAX_RETRIES) {
       clearTimer();
       showFallback();
@@ -2112,6 +2126,7 @@ function setupPosterLoading(img, options = {}) {
 
   const handleLoad = () => {
     clearTimer();
+    if (hideOnFail) img.style.display = "";
     if (placeholder) {
       placeholder.style.display = "none";
       img.style.display = "";
