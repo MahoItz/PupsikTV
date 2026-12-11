@@ -31,6 +31,7 @@ const SETTINGS_COLUMNS = new Set([
   'victory_volume',
   'lose_volume',
   'spin_volume',
+  'site_theme',
 ]);
 const ADMIN_PLAYER_HISTORY_TABLE = 'admin_player_history';
 const MAX_PLAYER_HISTORY = 15;
@@ -148,6 +149,7 @@ const ALLOWED_ACTIONS = [
   'env',
   'verify-admin',
   'settings',
+  'site-theme',
   'users',
   'media-admin',
   'media-items',
@@ -998,6 +1000,12 @@ async function handleSettings(req, res) {
   }
 
   const changes = pickAllowedSettings(payload);
+  if (
+    'site_theme' in changes &&
+    !['default', 'new-year'].includes(changes.site_theme)
+  ) {
+    return res.status(400).json({ error: 'Invalid site theme' });
+  }
   if (!Object.keys(changes).length) {
     return res
       .status(400)
@@ -1013,6 +1021,31 @@ async function handleSettings(req, res) {
     return res.status(500).json({
       error: error?.message || 'Failed to persist settings',
     });
+  }
+}
+
+async function handleSiteTheme(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', ['GET']);
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+  try {
+    const supabase = createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from('settings')
+      .select('site_theme')
+      .order('id', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    const siteTheme = ['default', 'new-year'].includes(data?.site_theme)
+      ? data.site_theme
+      : 'default';
+    return res.status(200).json({ site_theme: siteTheme });
+  } catch (error) {
+    console.error('Failed to load site theme', error);
+    return res.status(500).json({ error: 'Failed to load site theme' });
   }
 }
 
@@ -1558,6 +1591,9 @@ module.exports = async function handler(req, res) {
   }
   if (action === 'settings') {
     return handleSettings(req, res);
+  }
+  if (action === 'site-theme') {
+    return handleSiteTheme(req, res);
   }
   if (action === 'ai-models') {
     return handleAiModels(req, res);

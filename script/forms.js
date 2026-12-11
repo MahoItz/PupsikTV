@@ -376,6 +376,7 @@ function showAdminControls(skipRender = false) {
   if (!isAdmin || !adminToken) {
     return;
   }
+  window.PupsikSiteTheme?.setAdmin(true);
   adminElements.forEach((el) => el.classList.remove("admin-only"));
   const btn = document.getElementById("adminLoginBtn");
   const group = document.getElementById("adminPasswordGroup");
@@ -395,6 +396,7 @@ function showAdminControls(skipRender = false) {
 }
 
 function hideAdminControls(skipRender = false) {
+  window.PupsikSiteTheme?.setAdmin(false);
   adminElements.forEach((el) => el.classList.add("admin-only"));
   const btn = document.getElementById("adminLoginBtn");
   const group = document.getElementById("adminPasswordGroup");

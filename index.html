@@ -10,7 +10,7 @@
     <link rel="icon" href="images/Pupsik_TV_Icon.webp">
     <link rel="stylesheet" href="style/base.css">
     <link rel="stylesheet" href="style/site-theme.css?v=20261211-ny-background-4">
-    <script src="script/site-theme.js?v=20261211-ny-corners-1" defer></script>
+    <script src="script/site-theme.js?v=20261211-shared-theme-1" defer></script>
     <link rel="stylesheet" href="style/navigation.css">
     <link rel="stylesheet" href="style/loaders.css">
     <link rel="stylesheet" href="style/layout.css">
@@ -60,7 +60,7 @@
         <button id="musicMenuButton" class="music-menu-button" aria-label="Музыка">
             <img src="images/wheel_icon.webp" alt="wheel icon">
         </button>
-        <button id="settingsToggleButton" class="settings-button" type="button" aria-label="Открыть настройки"
+        <button id="settingsToggleButton" class="settings-button admin-only" type="button" aria-label="Открыть настройки"
             aria-expanded="false">
             <i class="fa-solid fa-gear" aria-hidden="true"></i>
         </button>
@@ -2209,12 +2209,12 @@
             <div class="settings-panel__section">
                 <div class="settings-panel__section-header">
                     <p class="settings-panel__section-title">Оформление</p>
-                    <p class="settings-panel__section-hint">Немного зимнего настроения — когда захочется</p>
+                    <p class="settings-panel__section-hint">Одна тема для всех посетителей сайта</p>
                 </div>
                 <div class="settings-panel__field">
                     <label for="siteThemeSelect" class="settings-panel__label">Тема сайта</label>
-                    <select id="siteThemeSelect" class="settings-panel__select" aria-describedby="siteThemeHint"></select>
-                    <p id="siteThemeHint" class="settings-panel__section-hint">Тема сохраняется в этом браузере.</p>
+                    <select id="siteThemeSelect" class="settings-panel__select" aria-describedby="siteThemeHint" disabled></select>
+                    <p id="siteThemeHint" class="settings-panel__section-hint" role="status" aria-live="polite">Загружаем общую тему сайта…</p>
                 </div>
             </div>
             <div class="settings-panel__section admin-only">
@@ -2351,13 +2351,13 @@
     <script src="script/vendor/supabase-2.81.1.js" defer></script>
   <script src="script/admin-session.js" defer></script>
     <script src="script/media-search.js" defer></script>
-    <script src="script/core.js" defer></script>
+    <script src="script/core.js?v=20261211-shared-theme-1" defer></script>
     <script src="script/feature-loader.js" defer></script>
     <script src="script/data-init.js" defer></script>
     <script src="script/movies.js?v=20261027-5" defer></script>
     <script src="script/search.js" defer></script>
     <script src="script/modals.js?v=20261027-1" defer></script>
-    <script src="script/forms.js" defer></script>
+    <script src="script/forms.js?v=20261211-shared-theme-1" defer></script>
     <script src="script/media-details.js" defer></script>
     <script src="script/header-media.js" defer></script>
     <footer class="site-footer">

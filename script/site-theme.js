@@ -1,7 +1,6 @@
 (() => {
   'use strict';
 
-  const storageKey = 'pupsiktv.site-theme';
   // Add future themes here; each effect returns a cleanup function.
   const themes = new Map([
     ['default', { label: 'Обычная', headerMouse: 'images/header_mouse.webp' }],
@@ -10,19 +9,20 @@
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const select = document.getElementById('siteThemeSelect');
   const headerMouse = document.querySelector('#headerLogo .header-mouse');
+  const hint = document.getElementById('siteThemeHint');
   let activeTheme;
   let stopEffect;
+  let canEdit = false;
+  let loaded = false;
+  let saving = false;
 
-  function readTheme() {
-    try {
-      return localStorage.getItem(storageKey);
-    } catch {
-      return 'default';
+  function applyTheme(value, force = false) {
+    const nextTheme = themes.has(value) ? value : 'default';
+    if (activeTheme === nextTheme && !force) {
+      if (select) select.value = nextTheme;
+      return;
     }
-  }
-
-  function applyTheme(value) {
-    activeTheme = themes.has(value) ? value : 'default';
+    activeTheme = nextTheme;
     stopEffect?.();
     stopEffect = undefined;
     document.documentElement.dataset.siteTheme = activeTheme;
@@ -31,24 +31,68 @@
     if (!motion.matches) stopEffect = themes.get(activeTheme).effect?.();
   }
 
+  function updateControl() {
+    if (select) select.disabled = !canEdit || !loaded || saving;
+  }
+
+  window.PupsikSiteTheme = Object.freeze({
+    setAdmin(allowed) {
+      canEdit = allowed === true;
+      updateControl();
+    },
+  });
+
+  async function loadTheme() {
+    try {
+      const response = await fetch(window.Pupsik.apiUrl('/api/admin?action=site-theme'), {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) throw new Error(`Site theme: ${response.status}`);
+      const data = await response.json();
+      if (!themes.has(data.site_theme)) throw new Error('Invalid site theme response');
+      applyTheme(data.site_theme);
+      loaded = true;
+      if (hint) hint.textContent = 'Общая тема для всех посетителей сайта.';
+    } catch (error) {
+      console.warn('Failed to load site theme', error);
+      if (!loaded && hint) hint.textContent = 'Не удалось загрузить тему. Обновите страницу, чтобы повторить.';
+    } finally {
+      updateControl();
+    }
+  }
+
   if (select) {
     for (const [value, theme] of themes) {
       select.add(new Option(theme.label, value));
     }
-    select.addEventListener('change', () => {
-      applyTheme(select.value);
+    select.addEventListener('change', async () => {
+      const requested = select.value;
+      if (!canEdit || !loaded || saving || !themes.has(requested)) {
+        select.value = activeTheme;
+        return;
+      }
+      saving = true;
+      updateControl();
+      if (hint) hint.textContent = 'Сохраняем тему для всех посетителей…';
       try {
-        localStorage.setItem(storageKey, activeTheme);
-      } catch {
-        globalThis.showToastNotification?.('Тема применена, но браузер не разрешил сохранить её.', 'warning');
+        await persistSettingsPayload({ site_theme: requested });
+        applyTheme(requested);
+        if (hint) hint.textContent = 'Тема сохранена. Посетители увидят её после обновления страницы.';
+      } catch (error) {
+        select.value = activeTheme;
+        if (hint) hint.textContent = 'Не удалось сохранить тему. Попробуйте ещё раз.';
+        globalThis.showToastNotification?.(error.message || 'Не удалось сохранить тему сайта.', 'error');
+      } finally {
+        saving = false;
+        updateControl();
       }
     });
   }
-  window.addEventListener('storage', (event) => {
-    if (event.key === storageKey || event.key === null) applyTheme(readTheme());
-  });
-  motion.addEventListener('change', () => applyTheme(activeTheme));
-  applyTheme(readTheme());
+  motion.addEventListener('change', () => applyTheme(activeTheme, true));
+  applyTheme('default');
+  updateControl();
+  void loadTheme();
 
   function createSnow() {
     const canvas = document.createElement('canvas');

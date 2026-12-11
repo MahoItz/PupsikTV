@@ -392,6 +392,7 @@ function updateAdminSession(token, expiresAt) {
 
 function clearAdminSession() {
   isAdmin = false;
+  window.PupsikSiteTheme?.setAdmin(false);
   updateAdminSession(null, null);
   localStorage.removeItem("KINOPOISK_API_KEY");
   localStorage.removeItem("KINOPOISK_API_KEY2");
