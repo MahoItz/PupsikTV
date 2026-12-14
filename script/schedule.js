@@ -119,6 +119,23 @@
       for (const { movie, plan } of entries) {
         const row = document.createElement('li');
         row.className = 'movie-schedule__film';
+        const poster = document.createElement('img');
+        const placeholder = window.Pupsik.assetUrl(
+          'images/placeholder-poster.webp'
+        );
+        poster.className = 'movie-schedule__poster';
+        poster.alt = '';
+        poster.width = 52;
+        poster.height = 78;
+        poster.loading = 'lazy';
+        poster.decoding = 'async';
+        poster.onerror = () => {
+          poster.onerror = null;
+          poster.src = placeholder;
+        };
+        poster.src = window.Pupsik.posterUrl(movie.poster || placeholder);
+        const content = document.createElement('div');
+        content.className = 'movie-schedule__info';
         const time = document.createElement(!plan.dateOnly ? 'time' : 'span');
         time.className = 'movie-schedule__time';
         if (!plan.dateOnly) {
@@ -131,7 +148,8 @@
         const title = document.createElement('span');
         title.className = 'movie-schedule__name';
         title.textContent = movie.title || 'Без названия';
-        row.append(time, title);
+        content.append(title, time);
+        row.append(poster, content);
         list.appendChild(row);
       }
       section.append(heading, list);

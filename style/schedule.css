@@ -118,7 +118,8 @@
 
 .movie-schedule__film {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
   gap: 16px;
   padding: 13px 0;
   line-height: 1.5;
@@ -129,6 +130,23 @@
   color: #aaaec6;
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
+}
+
+.movie-schedule__poster {
+  display: block;
+  width: 52px;
+  height: 78px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #202238;
+}
+
+.movie-schedule__info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 6px;
 }
 
 .movie-schedule__time--known {
@@ -193,8 +211,13 @@
   }
 
   .movie-schedule__film {
-    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr);
     gap: 12px;
+  }
+
+  .movie-schedule__poster {
+    width: 44px;
+    height: 66px;
   }
 }
 
