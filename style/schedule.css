@@ -1,0 +1,205 @@
+.schedule-toggle {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.schedule-toggle svg {
+  color: #b995e5;
+}
+
+.top-left-actions__menu .schedule-toggle[aria-expanded='true'] {
+  background: rgba(106, 112, 218, 0.18);
+  color: #f5f7ff;
+}
+
+.movie-schedule {
+  position: fixed;
+  inset: auto;
+  z-index: 2400;
+  width: min(520px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(68dvh, 700px);
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(174, 150, 225, 0.28);
+  border-radius: 18px;
+  background: #111325;
+  color: #f2f0fa;
+  box-shadow: 0 20px 65px rgba(0, 0, 0, 0.5);
+  font-family: inherit;
+  overflow: hidden;
+}
+
+.movie-schedule[open] {
+  display: flex;
+  flex-direction: column;
+  animation: schedule-open 160ms ease-out;
+}
+
+.movie-schedule__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex: 0 0 auto;
+}
+
+.movie-schedule__title {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.4;
+  color: #f2f0fa;
+}
+
+.movie-schedule__timezone {
+  margin: 6px 0 0;
+  color: #acaec7;
+  font-size: 0.82rem;
+}
+
+.movie-schedule__close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #d9d9ea;
+  font: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.movie-schedule__close:hover {
+  background: rgba(174, 150, 225, 0.18);
+}
+
+.movie-schedule :focus-visible {
+  outline: 2px solid #b995e5;
+  outline-offset: 3px;
+}
+
+.movie-schedule__body {
+  min-height: 0;
+  padding: 8px 24px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #555071 transparent;
+}
+
+.movie-schedule__date {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  margin: 0;
+  padding: 18px 0 10px;
+  background: #111325;
+  color: #cbc0ed;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.movie-schedule__date--today {
+  color: #8bdfea;
+}
+
+.movie-schedule__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.movie-schedule__film {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  padding: 13px 0;
+  line-height: 1.5;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.movie-schedule__time {
+  color: #aaaec6;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.movie-schedule__time--known {
+  color: #8bdfea;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+
+.movie-schedule__name {
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+
+.movie-schedule__message {
+  margin: 20px 0 0;
+  color: #b7bad0;
+  line-height: 1.6;
+}
+
+.movie-schedule__retry {
+  margin-top: 14px;
+  padding: 10px 16px;
+  border: 1px solid #676086;
+  border-radius: 9px;
+  background: #27213f;
+  color: #f2f0fa;
+  font: inherit;
+  cursor: pointer;
+}
+
+@keyframes schedule-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 768px) {
+  .movie-schedule {
+    inset: max(12px, env(safe-area-inset-top)) 12px
+      max(12px, env(safe-area-inset-bottom));
+    width: auto;
+    height: auto;
+    max-height: none;
+    border-radius: 16px;
+  }
+
+  .movie-schedule::backdrop {
+    background: rgba(4, 6, 17, 0.7);
+  }
+
+  .movie-schedule__header {
+    padding: 20px 18px 16px;
+  }
+
+  .movie-schedule__body {
+    padding: 8px 18px 24px;
+  }
+
+  .movie-schedule__film {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .movie-schedule[open] {
+    animation: none;
+  }
+}

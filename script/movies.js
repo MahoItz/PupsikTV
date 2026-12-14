@@ -1568,6 +1568,7 @@ function createOrderCard(order, showActions = isAdmin, showOrderBy = true) {
 }
 
 function renderWatchlist() {
+  window.dispatchEvent(new Event("movie-orders-change"));
   const container = document.getElementById("watchlistContainer");
   if (!container) return;
   if (typeof watchlistLoading !== "undefined" && watchlistLoading) {
