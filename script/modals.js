@@ -2202,6 +2202,7 @@ function closeModal(modalId, shouldReset = false) {
     typeof restoreWatchlistOverviewAfterDetails === "function"
   ) {
     restoreWatchlistOverviewAfterDetails();
+    modal.dispatchEvent(new Event("order-details-closed"));
   }
 }
 

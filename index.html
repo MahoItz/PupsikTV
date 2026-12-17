@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="style/site-theme.css?v=20261211-ny-garlands-7">
     <script src="script/site-theme.js?v=20261211-shared-theme-2" defer></script>
     <link rel="stylesheet" href="style/navigation.css?v=20261211-hover-1">
-    <link rel="stylesheet" href="style/schedule.css?v=20261214-posters-1">
+    <link rel="stylesheet" href="style/schedule.css?v=20261217-3">
     <link rel="stylesheet" href="style/loaders.css">
     <link rel="stylesheet" href="style/layout.css">
     <link rel="stylesheet" href="style/buttons.css">
@@ -1610,11 +1610,11 @@
             </div>
         </div>
     </div>
-    <div id="orderDetailsModal" class="modal">
+    <div id="orderDetailsModal" class="modal" role="dialog" aria-labelledby="orderDetailsTitle">
         <div class="modal-content order-details-modal">
             <span class="close" onclick="closeModal('orderDetailsModal')">&times;</span>
             <div class="movie-details-headings">
-                <h2 id="orderDetailsTitle" class="movie-details-title"></h2>
+                <h2 id="orderDetailsTitle" class="movie-details-title" tabindex="-1"></h2>
                 <div id="orderDetailsOriginal" class="movie-details-original"></div>
             </div>
             <div class="movie-details-body">
@@ -2402,11 +2402,11 @@
     <script src="script/data-init.js" defer></script>
     <script src="script/movies.js?v=20261214-schedule-1" defer></script>
     <script src="script/search.js" defer></script>
-    <script src="script/modals.js?v=20261027-1" defer></script>
+    <script src="script/modals.js?v=20261217-2" defer></script>
     <script src="script/forms.js?v=20261211-shared-theme-1" defer></script>
     <script src="script/media-details.js" defer></script>
     <script src="script/header-media.js" defer></script>
-    <script src="script/schedule.js?v=20261214-posters-1" defer></script>
+    <script src="script/schedule.js?v=20261217-3" defer></script>
     <footer class="site-footer">
         <p class="site-footer__text">Сайт создан: <span class="site-footer__date">6 июля 2025</span></p>
     </footer>

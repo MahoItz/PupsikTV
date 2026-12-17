@@ -29,8 +29,7 @@
   panel.className = 'movie-schedule';
   panel.setAttribute('aria-labelledby', 'movieScheduleTitle');
   panel.innerHTML = `<div class="movie-schedule__header">
-    <div><h2 id="movieScheduleTitle" class="movie-schedule__title">Расписание фильмов</h2>
-    <p class="movie-schedule__timezone">Время московское · МСК</p></div>
+    <h2 id="movieScheduleTitle" class="movie-schedule__title">Расписание фильмов</h2>
     <button type="button" class="movie-schedule__close" aria-label="Закрыть расписание">×</button>
     </div><div class="movie-schedule__body" tabindex="0" aria-label="Список фильмов" aria-live="polite"></div>`;
   document.body.appendChild(panel);
@@ -117,7 +116,12 @@
       const list = document.createElement('ul');
       list.className = 'movie-schedule__list';
       for (const { movie, plan } of entries) {
-        const row = document.createElement('li');
+        const item = document.createElement('li');
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.dataset.orderId = movie.id;
+        row.setAttribute('aria-haspopup', 'dialog');
+        row.addEventListener('click', () => showDetails(movie.id));
         row.className = 'movie-schedule__film';
         const poster = document.createElement('img');
         const placeholder = window.Pupsik.assetUrl(
@@ -134,7 +138,7 @@
           poster.src = placeholder;
         };
         poster.src = window.Pupsik.posterUrl(movie.poster || placeholder);
-        const content = document.createElement('div');
+        const content = document.createElement('span');
         content.className = 'movie-schedule__info';
         const time = document.createElement(!plan.dateOnly ? 'time' : 'span');
         time.className = 'movie-schedule__time';
@@ -148,9 +152,34 @@
         const title = document.createElement('span');
         title.className = 'movie-schedule__name';
         title.textContent = movie.title || 'Без названия';
-        content.append(title, time);
+        content.append(title);
+        const customer = movie.orderBy?.trim();
+        if (customer && customer !== 'null') {
+          const order = document.createElement('span');
+          order.className = 'movie-schedule__order';
+          order.textContent = `Заказал: ${customer}`;
+          content.append(order);
+        }
+        content.append(time);
         row.append(poster, content);
-        list.appendChild(row);
+        if (movie.watchSource) {
+          const source = document.createElement('span');
+          source.className = 'movie-schedule__source';
+          const platform =
+            movie.watchSource === 'stream' ? 'twitch' : movie.watchSource;
+          if (platform === 'discord' || platform === 'twitch') {
+            const icon = document.createElement('i');
+            icon.className = `fab fa-${platform}`;
+            icon.setAttribute('aria-hidden', 'true');
+            source.append(icon, platform === 'discord' ? 'Discord' : 'Twitch');
+            source.dataset.platform = platform;
+          } else {
+            source.textContent = platform;
+          }
+          row.append(source);
+        }
+        item.appendChild(row);
+        list.appendChild(item);
       }
       section.append(heading, list);
       fragment.appendChild(section);
@@ -158,6 +187,27 @@
     const scrollTop = body.scrollTop;
     body.replaceChildren(fragment);
     body.scrollTop = scrollTop;
+  }
+
+  function showDetails(id) {
+    const details = document.getElementById('orderDetailsModal');
+    const scrollTop = body.scrollTop;
+    openOrderDetailsModal(id);
+    if (details.style.display !== 'block') return;
+    close();
+    document.getElementById('orderDetailsTitle').focus({ preventScroll: true });
+    details.addEventListener(
+      'order-details-closed',
+      () => {
+        open();
+        body.scrollTop = scrollTop;
+        const row = body.querySelector(
+          `[data-order-id="${CSS.escape(String(id))}"]`
+        );
+        row?.focus({ preventScroll: true });
+      },
+      { once: true }
+    );
   }
 
   async function load() {
@@ -242,11 +292,16 @@
       first.focus();
     }
   });
-  document.addEventListener('click', (event) => {
-    // A retry can replace its own button before this click reaches document.
-    const path = event.composedPath();
-    if (panel.open && !path.includes(panel) && !path.includes(button)) close();
-  });
+  // Check before a click on the details close button restores the schedule.
+  document.addEventListener(
+    'click',
+    (event) => {
+      const path = event.composedPath();
+      if (panel.open && !path.includes(panel) && !path.includes(button))
+        close();
+    },
+    true
+  );
   panel.addEventListener('click', (event) => {
     if (event.target !== panel) return;
     const rect = panel.getBoundingClientRect();
