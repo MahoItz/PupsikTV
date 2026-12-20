@@ -31,13 +31,14 @@
     <link rel="stylesheet" href="style/music-menu.css">
     <link rel="stylesheet" href="style/diagnostic.css" data-essential="true">
     <link rel="stylesheet" href="style/selects.css?v=20261027-1">
+    <link rel="stylesheet" href="style/year-review.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 
 <body>
     
     <div class="container">
-        <div class="top-left-actions top-left-actions--bar">
+        <div class="top-left-actions top-left-actions--bar review-bar">
             <a href="./" class="top-left-actions__brand" aria-label="PupsikTV">
                 <img src="images/Pupsik_TV_Icon.webp" alt="PupsikTV">
                 <span>PupsikTV</span>
@@ -65,6 +66,13 @@
                     <span class="top-left-actions__label">Статистика</span>
                 </a>
             </div>
+            <button id="yearReviewButton" class="review-launch" type="button" aria-haspopup="dialog" aria-controls="yearReview">
+                <svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+                    <path d="M11 3Q12 12 21 13Q12 14 11 24Q10 14 1 13Q10 12 11 3Z"/>
+                    <path d="M22 0Q22 5 27 6Q22 7 22 12Q21 7 16 6Q21 5 22 0ZM21 17Q22 21 26 22Q22 23 21 27Q20 23 16 22Q20 21 21 17Z"/>
+                </svg>
+                Итоги года
+            </button>
         </div>
         <button id="musicMenuButton" class="music-menu-button" aria-label="Музыка">
             <img src="images/roulette.webp" alt="">
@@ -2394,6 +2402,28 @@
         <button type="button" data-tab="watchlist" aria-pressed="false"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span>Заказы фильмов</span></button>
         <button type="button" data-tab="games" aria-pressed="false"><i class="fa-solid fa-gamepad" aria-hidden="true"></i><span>Заказы игр</span></button>
     </nav>
+    <dialog id="yearReview" class="review" aria-label="Итоги года PupsikTV">
+        <div class="review-frame">
+            <div class="review-top">
+                <img src="images/header_logo.webp" alt="PupsikTV">
+                <div class="review-progress" aria-hidden="true"></div>
+                <span class="review-index"></span>
+                <button class="review-close" type="button" aria-label="Закрыть итоги года" autofocus>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+                </button>
+            </div>
+            <div class="review-stage" aria-live="polite" aria-atomic="true"></div>
+            <div class="review-nav">
+                <button class="review-back" type="button" aria-label="Предыдущий слайд">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+                </button>
+                <button class="review-next" type="button">
+                    <span>Смотреть</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                </button>
+            </div>
+        </div>
+    </dialog>
     <script src="script/vendor/supabase-2.81.1.js" defer></script>
   <script src="script/admin-session.js" defer></script>
     <script src="script/media-search.js" defer></script>

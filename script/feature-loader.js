@@ -4,6 +4,7 @@ const featureScripts = {
   admin: ['script/admin.js', 'script/users.js', 'script/copy-scheduled.js'],
   roulette: ['script/roulette.js'],
   diagnostics: ['script/diagnostic.js'],
+  yearReview: ['script/year-review.js'],
 };
 const featureScriptRequests = new Map();
 
@@ -108,6 +109,7 @@ const featureTriggers = {
   musicMenuButton: 'roulette',
   rulesPanelToggleButton: 'roulette',
   diagnosticToggleButton: 'diagnostics',
+  yearReviewButton: 'yearReview',
 };
 const loadedClickFeatures = new Set();
 const pendingFeatureClicks = new Set();
