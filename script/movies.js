@@ -1266,6 +1266,70 @@ function createGameOrderStreamControls(game, showAdminControls) {
   return progressRow;
 }
 
+function createMovieOrderMenu(order, { overview = false } = {}) {
+  const menuBtn = document.createElement("button");
+  menuBtn.type = "button";
+  menuBtn.className = "btn btn-icon order-menu-button";
+  menuBtn.title = "Действия";
+  if (!overview) menuBtn.setAttribute("aria-haspopup", "true");
+  menuBtn.setAttribute("aria-expanded", "false");
+
+  const menuIcon = document.createElement("span");
+  menuIcon.className = "order-menu-icon";
+  for (let i = 0; i < 3; i += 1) {
+    const line = document.createElement("span");
+    line.className = "order-menu-line";
+    menuIcon.appendChild(line);
+  }
+  menuBtn.appendChild(menuIcon);
+
+  const menu = document.createElement("div");
+  menu.className = "order-actions-menu";
+  menu.setAttribute("role", overview ? "group" : "menu");
+  if (overview) {
+    const label = `Действия с фильмом «${order.title || "Без названия"}»`;
+    menuBtn.setAttribute("aria-label", label);
+    menu.setAttribute("aria-label", label);
+  }
+
+  const planItem = document.createElement("button");
+  planItem.type = "button";
+  planItem.className = "order-actions-item";
+  planItem.innerHTML = "<span>Запланировать</span><span aria-hidden=\"true\">⏰</span>";
+  planItem.onclick = () => {
+    closeOrderActionsMenu();
+    openPlanDateModal(order.id);
+  };
+
+  const copyItem = document.createElement("button");
+  copyItem.type = "button";
+  copyItem.className = "order-actions-item";
+  copyItem.innerHTML = "<span>Скопировать</span><span aria-hidden=\"true\">📋</span>";
+  copyItem.onclick = () => {
+    closeOrderActionsMenu();
+    copyOrderEditCommand(order);
+  };
+
+  const deleteItem = document.createElement("button");
+  deleteItem.type = "button";
+  deleteItem.className = "order-actions-item order-actions-item--danger";
+  deleteItem.innerHTML = "<span>Удалить</span><span aria-hidden=\"true\">🗑️</span>";
+  deleteItem.onclick = () => {
+    closeOrderActionsMenu();
+    openConfirmDeleteOrderModal(order.id, overview ? order.title : "");
+  };
+
+  menu.append(planItem, copyItem, deleteItem);
+  menuBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    toggleOrderActionsMenu(menu, menuBtn);
+    if (overview && activeOrderMenu === menu) {
+      menu.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  });
+  return { menuBtn, menu };
+}
+
 function createOrderCard(order, showActions = isAdmin, showOrderBy = true) {
   const wrapper = document.createElement("div");
   wrapper.className = "order-wrapper";
@@ -1488,58 +1552,7 @@ function createOrderCard(order, showActions = isAdmin, showOrderBy = true) {
   if (showActions) {
     actions = document.createElement("div");
     actions.className = "order-actions";
-    const menuBtn = document.createElement("button");
-    menuBtn.type = "button";
-    menuBtn.className = "btn btn-icon order-menu-button";
-    menuBtn.title = "Действия";
-    menuBtn.setAttribute("aria-haspopup", "true");
-    menuBtn.setAttribute("aria-expanded", "false");
-
-    const menuIcon = document.createElement("span");
-    menuIcon.className = "order-menu-icon";
-    for (let i = 0; i < 3; i += 1) {
-      const line = document.createElement("span");
-      line.className = "order-menu-line";
-      menuIcon.appendChild(line);
-    }
-    menuBtn.appendChild(menuIcon);
-
-    const menu = document.createElement("div");
-    menu.className = "order-actions-menu";
-    menu.setAttribute("role", "menu");
-
-    const planItem = document.createElement("button");
-    planItem.type = "button";
-    planItem.className = "order-actions-item";
-    planItem.innerHTML = "<span>Запланировать</span><span aria-hidden=\"true\">⏰</span>";
-    planItem.onclick = () => {
-      closeOrderActionsMenu();
-      openPlanDateModal(order.id);
-    };
-
-    const copyItem = document.createElement("button");
-    copyItem.type = "button";
-    copyItem.className = "order-actions-item";
-    copyItem.innerHTML = "<span>Скопировать</span><span aria-hidden=\"true\">📋</span>";
-    copyItem.onclick = () => {
-      closeOrderActionsMenu();
-      copyOrderEditCommand(order);
-    };
-
-    const deleteItem = document.createElement("button");
-    deleteItem.type = "button";
-    deleteItem.className = "order-actions-item order-actions-item--danger";
-    deleteItem.innerHTML = "<span>Удалить</span><span aria-hidden=\"true\">🗑️</span>";
-    deleteItem.onclick = () => {
-      closeOrderActionsMenu();
-      openConfirmDeleteOrderModal(order.id);
-    };
-
-    menu.append(planItem, copyItem, deleteItem);
-    menuBtn.addEventListener("click", (event) => {
-      event.stopPropagation();
-      toggleOrderActionsMenu(menu, menuBtn);
-    });
+    const { menuBtn, menu } = createMovieOrderMenu(order);
 
     const doneBtn = document.createElement("button");
     doneBtn.className = "watch-complete-btn";
@@ -1671,6 +1684,7 @@ function renderWatchlistOverview() {
   const grid = document.getElementById("watchlistOverviewGrid");
   if (!grid) return;
 
+  if (grid.contains(activeOrderMenu)) closeOrderActionsMenu();
   const items = getWatchlistOverviewItems();
   grid.innerHTML = "";
 
@@ -1793,7 +1807,25 @@ function createWatchlistOverviewCard(order) {
 
   content.append(title, duration, orderedBy, schedule);
   card.append(poster, content);
-  return card;
+  if (!isAdmin || order.__virtual || order.id == null || order.id === "") return card;
+
+  // Keep the details button and the action controls separate keyboard targets.
+  const wrapper = document.createElement("div");
+  wrapper.className = "watchlist-overview-item";
+  const { menuBtn, menu } = createMovieOrderMenu(order, { overview: true });
+  wrapper.append(card, menuBtn, menu);
+  wrapper.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || activeOrderMenu !== menu) return;
+    event.preventDefault();
+    closeOrderActionsMenu();
+    menuBtn.focus({ preventScroll: true });
+  });
+  wrapper.addEventListener("focusout", (event) => {
+    if (activeOrderMenu === menu && event.relatedTarget && !wrapper.contains(event.relatedTarget)) {
+      closeOrderActionsMenu();
+    }
+  });
+  return wrapper;
 }
 
 function renderWatchlistOverviewIfOpen() {

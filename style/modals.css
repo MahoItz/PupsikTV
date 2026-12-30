@@ -185,6 +185,76 @@
     gap: 14px;
 }
 
+.watchlist-overview-item {
+    display: grid;
+    position: relative;
+    min-width: 0;
+}
+
+.watchlist-overview-item .order-menu-button {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.watchlist-overview-item .order-menu-button::before {
+    content: none;
+}
+
+.watchlist-overview-item .order-menu-icon {
+    gap: 3px;
+    filter: drop-shadow(0 1px 2px #000) drop-shadow(0 0 1px #000);
+}
+
+.watchlist-overview-item .order-menu-line {
+    width: 14px;
+}
+
+.watchlist-overview-item .order-menu-button:hover,
+.watchlist-overview-item .order-menu-button:focus-visible,
+.watchlist-overview-item .order-menu-button[aria-expanded="true"] {
+    background: rgba(9, 20, 35, 0.8);
+    color: var(--secondary-color);
+    box-shadow: 0 0 10px rgba(0, 212, 255, 0.35);
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+    .watchlist-overview-item .order-menu-button {
+        top: 8px;
+        left: 8px;
+        width: 44px;
+        height: 44px;
+    }
+}
+
+/* Keep the actions inside the card, including at the edges of the scroll area. */
+.watchlist-overview-item .order-actions-menu {
+    inset: 0 auto auto 58px;
+    width: min(200px, calc(100% - 58px));
+    min-width: 0;
+    padding: 5px;
+    visibility: hidden;
+    transition: none;
+}
+
+.watchlist-overview-item .order-actions-menu.open {
+    visibility: visible;
+    transform: none;
+}
+
+.watchlist-overview-item .order-actions-item {
+    min-height: 40px;
+    padding: 6px 8px;
+    gap: 4px;
+}
+
 .watchlist-overview-card {
     display: grid;
     grid-template-columns: 84px minmax(0, 1fr);
@@ -2465,6 +2535,27 @@ body.order-player-fullscreen #orderPlayerModal .modal-content {
 }
 
 /* Подтверждение удаления заказа */
+#deleteOrderTitle {
+    text-align: center;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+
+#deleteOrderTitle:not([hidden]) + .modal-image-kiriko {
+    max-width: 100%;
+    max-height: 28dvh;
+    object-fit: contain;
+}
+
+#confirmDeleteOrderModal #deleteOrderTitle:not([hidden]) ~ .modal-buttons {
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+#deleteOrderTitle:not([hidden]) ~ .modal-buttons .btn {
+    padding-inline: 14px;
+}
+
 #confirmDeleteOrderModal .modal-content,
 #confirmDeleteGameOrderModal .modal-content {
     text-align: center;

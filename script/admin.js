@@ -3285,8 +3285,11 @@ async function confirmDeletePlayedGame() {
   closeModal('confirmDeletePlayedGameModal');
 }
 
-function openConfirmDeleteOrderModal(id) {
+function openConfirmDeleteOrderModal(id, title = '') {
   deleteOrderId = id;
+  const name = document.getElementById('deleteOrderTitle');
+  name.textContent = title;
+  name.hidden = !title;
   document.getElementById('confirmDeleteOrderModal').style.display = 'block';
 }
 

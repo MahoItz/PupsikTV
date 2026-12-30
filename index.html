@@ -20,7 +20,7 @@
     <link rel="stylesheet" href="style/controls.css?v=20261027-dropdown-1">
     <link rel="stylesheet" href="style/movies.css">
     <link rel="stylesheet" href="style/watchlist.css">
-    <link rel="stylesheet" href="style/modals.css?v=20261027-5">
+    <link rel="stylesheet" href="style/modals.css?v=20261230-overview-2">
     <link rel="stylesheet" href="style/rating-modals.css">
     <link rel="stylesheet" href="style/forms.css?v=20261230-plan-1">
     <link rel="stylesheet" href="style/ratings.css">
@@ -956,12 +956,12 @@
                         <button type="button" data-plan-step="15" aria-label="На 15 минут позже">+15</button>
                     </div>
                     <div class="plan-presets">
+                        <button type="button" data-plan-time="15:00">15:00</button>
+                        <button type="button" data-plan-time="16:00">16:00</button>
+                        <button type="button" data-plan-time="17:00">17:00</button>
                         <button type="button" data-plan-time="18:00">18:00</button>
                         <button type="button" data-plan-time="19:00">19:00</button>
                         <button type="button" data-plan-time="20:00">20:00</button>
-                        <button type="button" data-plan-time="21:00">21:00</button>
-                        <button type="button" data-plan-time="22:00">22:00</button>
-                        <button type="button" data-plan-time="23:00">23:00</button>
                     </div>
                     <button type="button" data-plan-time="">Без времени</button>
                 </div>
@@ -2071,6 +2071,7 @@
         <div class="modal-content">
             <span class="close" onclick="closeModal('confirmDeleteOrderModal')">&times;</span>
             <h2>Удалить заказ?</h2>
+            <p id="deleteOrderTitle" hidden></p>
             <img class="modal-image-kiriko" src="images/Kiriko_Delete.webp" alt="Confirm" loading="lazy">
             <div class="modal-buttons">
                 <button class="btn btn-delete" onclick="confirmDeleteOrder()">Удалить</button>
@@ -2468,7 +2469,7 @@
     <script src="script/core.js?v=20261211-image-recovery-2" defer></script>
     <script src="script/feature-loader.js" defer></script>
     <script src="script/data-init.js" defer></script>
-    <script src="script/movies.js?v=20261214-schedule-1" defer></script>
+    <script src="script/movies.js?v=20261230-overview-1" defer></script>
     <script src="script/search.js" defer></script>
     <script src="script/modals.js?v=20261217-2" defer></script>
     <script src="script/forms.js?v=20261211-shared-theme-1" defer></script>
