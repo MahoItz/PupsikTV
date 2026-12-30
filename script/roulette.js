@@ -237,6 +237,7 @@ function buildFortuneWinnerMovie(label) {
   }
 
   const kinopoiskId =
+    getStoredFortuneKinopoiskId(label) ||
     getKinopoiskIdFromMovie(match) ||
     extractKinopoiskIdFromValue(parsed.originalLabel) ||
     extractKinopoiskIdFromValue(label);
@@ -1861,6 +1862,7 @@ window.addEventListener('resize', updateMusicMenuCollapsedLimit);
 
 if (musicMenu && musicMenuButton && closeMusicMenu) {
   const setMenuCollapsed = (shouldCollapse) => {
+    if (shouldCollapse) fortuneWheelApi?.pauseSpin();
     musicMenu.classList.toggle('collapsed', shouldCollapse);
     document.body.classList.toggle('music-menu-is-collapsed', shouldCollapse);
     musicMenu.setAttribute('aria-expanded', shouldCollapse ? 'false' : 'true');
@@ -1908,6 +1910,8 @@ if (musicMenu && musicMenuButton && closeMusicMenu) {
   };
 
   const closeMenu = () => {
+    fortuneWheelApi?.pauseSpin();
+    resetFortuneAutocomplete();
     musicMenu.classList.remove('open');
     setMenuCollapsed(false);
     rulesPanelManuallyCollapsed = false;
@@ -2050,7 +2054,10 @@ if (fortuneTipButton && fortuneTipAudio) {
   fortuneTipAudio.addEventListener('error', resetTipButtonState);
 }
 
+let fortuneSearchVersion = 0;
+
 function resetFortuneAutocomplete() {
+  fortuneSearchVersion += 1;
   fortuneKpResults = [];
   selectedFortuneKPMovie = null;
   if (fortuneAutoResults) {
@@ -2823,6 +2830,7 @@ async function openFortuneMovieModal(movie, options = {}) {
   const canRemoveFromWheel = Boolean(
     fortuneWheelApi?.hasItem &&
     selectedFortuneLabel &&
+    fortuneWheelApi.canEdit() &&
     fortuneWheelApi.hasItem(selectedFortuneLabel)
   );
   if (fortuneMovieDelete) {
@@ -2995,7 +3003,8 @@ function closeFortuneMovieModal() {
   }
 }
 
-const debouncedFortuneKPSearch = debounce(async (query) => {
+const debouncedFortuneKPSearch = debounce(async (query, version) => {
+  if (version !== fortuneSearchVersion) return;
   if (!fortuneAutoResults || !fortuneAutoResultsContainer) {
     return;
   }
@@ -3020,13 +3029,15 @@ const debouncedFortuneKPSearch = debounce(async (query) => {
       },
     });
 
+    if (version !== fortuneSearchVersion) return;
     if (!res.ok) {
       await handleKinopoiskErrorResponse(res);
-      resetFortuneAutocomplete();
+      if (version === fortuneSearchVersion) resetFortuneAutocomplete();
       return;
     }
 
     const data = await res.json();
+    if (version !== fortuneSearchVersion) return;
     fortuneKpResults = (data.films || []).map(mapFortuneFilmResult);
 
     fortuneAutoResults.innerHTML = '';
@@ -3041,6 +3052,7 @@ const debouncedFortuneKPSearch = debounce(async (query) => {
 
     setFortuneAutocompleteVisible(Boolean(fortuneKpResults.length));
   } catch (err) {
+    if (version !== fortuneSearchVersion) return;
     console.error('Kinopoisk autocomplete error for fortune', err);
     globalThis.PupsikProblems?.report(
       'roulette-search',
@@ -3065,7 +3077,8 @@ if (fortuneAutoResults) {
       return;
     }
 
-    setFortuneAutocompleteVisible(false);
+    resetFortuneAutocomplete();
+    const version = fortuneSearchVersion;
 
     const kinopoiskId =
       chosenMovie?.kinopoiskId ||
@@ -3079,6 +3092,7 @@ if (fortuneAutoResults) {
         spinner: true,
       });
       imdbId = await fetchFortuneImdbId(kinopoiskId);
+      if (version !== fortuneSearchVersion) return;
     }
 
     selectedFortuneKPMovie = { ...chosenMovie, imdbId, kinopoiskId };
@@ -3094,15 +3108,6 @@ if (fortuneAutoResults) {
         parentGuideStatus: imdbId ? 'loading' : null,
         studioInfoStatus: imdbId && TMDB_ENABLED ? 'loading' : null,
       });
-
-      if (imdbId && TMDB_ENABLED) {
-        preloadFortuneStudioInfo(label, imdbId);
-      }
-    }
-
-    resetFortuneAutocomplete();
-    if (fortuneItemInput) {
-      fortuneItemInput.value = '';
     }
   });
 }
@@ -3138,7 +3143,8 @@ if (fortuneMovieDelete) {
 
 if (fortuneItemInput) {
   fortuneItemInput.addEventListener('input', (event) => {
-    debouncedFortuneKPSearch(event.target.value || '');
+    resetFortuneAutocomplete();
+    debouncedFortuneKPSearch(event.target.value || '', fortuneSearchVersion);
   });
 }
 
@@ -3153,9 +3159,12 @@ if (fortuneAutoResultsContainer && fortuneItemInput) {
       fortuneAutoResultsContainer.contains(target) ||
       fortuneItemInput.contains(target);
 
-    if (!clickedInsideAutocomplete) {
-      setFortuneAutocompleteVisible(false);
-    }
+  if (
+    !clickedInsideAutocomplete &&
+    fortuneAutoResultsContainer.style.display === 'block'
+  ) {
+    resetFortuneAutocomplete();
+  }
   });
 }
 
@@ -3164,7 +3173,6 @@ fortuneWheelApi = initFortuneWheel();
 function initFortuneWheel() {
   const canvas = document.getElementById('wheelCanvas');
   const statusEl = document.getElementById('status');
-  const input = document.getElementById('itemsInput');
   const fortuneItemInput = document.getElementById('fortuneItemInput');
   const itemsListEl = document.getElementById('fortuneItemsList');
   const clearBtn = document.getElementById('clearBtn');
@@ -3257,7 +3265,7 @@ function initFortuneWheel() {
     }
   };
 
-  if (!canvas || !statusEl || !input) {
+  if (!canvas || !statusEl) {
     return null;
   }
 
@@ -3266,9 +3274,10 @@ function initFortuneWheel() {
     return null;
   }
 
+  const maxItems = 128;
   let items = [];
-  let eliminatedItems = new Set();
-  let eliminatedOrder = [];
+  const eliminatedItems = new Set();
+  let finished = false;
   let lastEliminatedLabel = null;
   let pendingFortuneItemLabel = null;
   let pendingFortuneItemOptions = null;
@@ -3461,30 +3470,6 @@ function initFortuneWheel() {
     return loadPromise;
   }
 
-  function registerElimination(label) {
-    if (!label) {
-      return;
-    }
-
-    eliminatedItems.add(label);
-    if (!eliminatedOrder.includes(label)) {
-      eliminatedOrder.push(label);
-    }
-    lastEliminatedLabel = label;
-    if (!items.includes(label)) {
-      items.push(label);
-    }
-
-    if (typeof playLoseSound === 'function') {
-      playLoseSound();
-    }
-  }
-
-  function clearEliminatedHistory() {
-    eliminatedOrder = [];
-    lastEliminatedLabel = null;
-  }
-
   function getActiveItems() {
     return items.filter((item) => !eliminatedItems.has(item));
   }
@@ -3553,24 +3538,7 @@ function initFortuneWheel() {
     }
   }
 
-  function commitFortuneItem(label, options = {}) {
-    const value = (label || '').trim();
-    if (!value) {
-      if (fortuneItemInput) {
-        fortuneItemInput.value = '';
-      }
-      return;
-    }
-
-    const activeItems = getActiveItems();
-    if (activeItems.length >= 128) {
-      if (statusEl) {
-        statusEl.textContent =
-          'Нельзя добавить больше 128 фильмов для рулетки.';
-      }
-      return;
-    }
-
+  function commitFortuneItem(value, options = {}) {
     const previousMetadata = fortuneItemMetadata.get(value) || {};
     const resolvedKinopoiskId =
       options.kinopoiskId ??
@@ -3579,7 +3547,7 @@ function initFortuneWheel() {
         ? extractKinopoiskIdFromValue(value)
         : null);
 
-    activeItems.push(value);
+    items.push(value);
     setFortuneItemMetadata(value, {
       imdbId: options.imdbId ?? previousMetadata.imdbId ?? null,
       kinopoiskId: resolvedKinopoiskId ?? null,
@@ -3592,12 +3560,11 @@ function initFortuneWheel() {
       studioInfoError:
         options.studioInfoError ?? previousMetadata.studioInfoError ?? null,
     });
-    input.value = activeItems.join('\n');
-    if (fortuneItemInput) {
-      fortuneItemInput.value = '';
+    if (fortuneItemInput) fortuneItemInput.value = '';
+    refreshGame();
+    if (options.studioInfoStatus === 'loading' && options.imdbId) {
+      preloadFortuneStudioInfo(value, options.imdbId);
     }
-    hideResultOverlay();
-    updateFromInput();
     if (
       options.parentGuideStatus === 'loading' ||
       previousMetadata.parentGuideStatus === 'loading'
@@ -3609,54 +3576,64 @@ function initFortuneWheel() {
     }
   }
 
+  function alreadyEntered(value, options) {
+    // A manually typed title may omit the release year shown by search.
+    // Keep remakes separate when both years are known.
+    const normalize = (label) =>
+      label
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim() || label;
+    const identity = (label) => {
+      const year = label.match(/\s+\(((?:19|20)\d{2})\)$/);
+      const full = normalize(label);
+      return {
+        full,
+        title: year ? normalize(label.slice(0, year.index)) : full,
+      };
+    };
+    const candidate = identity(value);
+    const kpId =
+      options.kinopoiskId ||
+      options.movie?.filmId ||
+      extractKinopoiskIdFromValue(value);
+    return items.some((label) => {
+      const metadata = fortuneItemMetadata.get(label);
+      if (kpId && String(metadata?.kinopoiskId) === String(kpId)) return true;
+      if (options.imdbId && options.imdbId === metadata?.imdbId) return true;
+      const existing = identity(label);
+      return (
+        existing.full === candidate.full ||
+        existing.full === candidate.title ||
+        existing.title === candidate.full
+      );
+    });
+  }
+
   function addFortuneItem(label, options = {}) {
-    const {
-      skipDuplicateCheck = false,
-      imdbId = null,
-      kinopoiskId = null,
-      movie = null,
-      parentGuideStatus = null,
-      studioInfo = null,
-      studioInfoStatus = null,
-      studioInfoError = null,
-    } = options;
+    if (pendingSpin || finished) return;
     const value = (label || '').trim();
-    if (!value) {
-      if (fortuneItemInput) {
-        fortuneItemInput.value = '';
-      }
+    if (!value) return;
+    resetFortuneAutocomplete();
+    if (alreadyEntered(value, options)) {
+      statusEl.textContent = 'Этот фильм уже есть в списке рулетки.';
       return;
     }
-
-    const activeItems = getActiveItems();
-    if (activeItems.length >= 128) {
-      if (statusEl) {
-        statusEl.textContent =
-          'Нельзя добавить больше 128 фильмов для рулетки.';
-      }
+    if (items.length >= maxItems) {
+      statusEl.textContent = 'Нельзя добавить больше 128 фильмов для рулетки.';
       return;
     }
-
-    if (!skipDuplicateCheck) {
-      const parsed = parseFortuneLabel(value);
-      const match = findFortuneMovieMatch(parsed, allMovies);
+    if (!options.skipDuplicateCheck) {
+      const match = findFortuneMovieMatch(parseFortuneLabel(value), allMovies);
       if (match) {
         pendingFortuneItemLabel = value;
-        pendingFortuneItemOptions = { imdbId };
-        showFortuneDuplicateNotice(match, value, { imdbId });
+        pendingFortuneItemOptions = options;
+        showFortuneDuplicateNotice(match, value, options);
         return;
       }
     }
-
-    commitFortuneItem(value, {
-      imdbId,
-      kinopoiskId,
-      movie,
-      parentGuideStatus,
-      studioInfo,
-      studioInfoStatus,
-      studioInfoError,
-    });
+    commitFortuneItem(value, options);
     resetFortuneDuplicateState();
   }
 
@@ -3671,22 +3648,16 @@ function initFortuneWheel() {
 
   function removeFortuneItem(label) {
     const normalizedLabel = (label || '').trim();
-    if (!normalizedLabel || spinning) {
+    if (!normalizedLabel || pendingSpin || finished) {
       return false;
     }
 
-    const currentActive = getActiveItems();
-    const removeIndex = currentActive.indexOf(normalizedLabel);
-    if (removeIndex === -1) {
-      return false;
-    }
-
-    currentActive.splice(removeIndex, 1);
+    if (!hasFortuneItem(normalizedLabel)) return false;
+    items.splice(items.indexOf(normalizedLabel), 1);
     fortuneParentGuideLoads.delete(normalizedLabel);
     fortuneTimingsLoads.delete(normalizedLabel);
     fortuneItemMetadata.delete(normalizedLabel);
-    input.value = currentActive.join('\n');
-    updateFromInput();
+    refreshGame();
     return true;
   }
 
@@ -3883,6 +3854,7 @@ function initFortuneWheel() {
 
       if (!isEliminated) {
         const removeBtn = document.createElement('button');
+        removeBtn.disabled = Boolean(pendingSpin || finished);
         removeBtn.type = 'button';
         removeBtn.className = 'fortune-items-remove';
         removeBtn.setAttribute('aria-label', `Удалить «${label}» из списка`);
@@ -4016,9 +3988,8 @@ function initFortuneWheel() {
   // ======================================================
 
   let rotation = 0;
-  let spinning = false;
-  let startRotation = 0;
-  let targetRotation = 0;
+  let pendingSpin = null;
+  let spinFrame = null;
   let spinStartTime = 0;
   let spinDurationMs = 15000;
   const pointerAngle = 0;
@@ -4029,49 +4000,6 @@ function initFortuneWheel() {
   let lastTickSegmentIndex = null; // Last segment index under the pointer
   const pointerOffsetDeg = 0; // Pointer offset in degrees (0 = right side)
   // =======================================================
-  function setInputValuePreservingState(value) {
-    if (!input) {
-      return;
-    }
-
-    if (input.value === value) {
-      return;
-    }
-
-    const previousScrollTop = input.scrollTop;
-    const isFocused = document.activeElement === input;
-    let selectionStart = null;
-    let selectionEnd = null;
-
-    if (isFocused) {
-      selectionStart = input.selectionStart;
-      selectionEnd = input.selectionEnd;
-    }
-
-    input.value = value;
-
-    if (isFocused && selectionStart !== null && selectionEnd !== null) {
-      const length = input.value.length;
-      const clampedStart = Math.min(selectionStart, length);
-      const clampedEnd = Math.min(selectionEnd, length);
-      try {
-        input.setSelectionRange(clampedStart, clampedEnd);
-      } catch (err) {
-        /* ignore */
-      }
-    }
-
-    input.scrollTop = previousScrollTop;
-  }
-
-  function updateInputFromActiveItems() {
-    if (!input) {
-      return;
-    }
-    const activeItems = getActiveItems();
-    setInputValuePreservingState(activeItems.join('\n'));
-    renderFortuneItemsList();
-  }
   const placeholderColors = [
     'hsl(0deg 84% 55%)',
     'hsl(24deg 86% 57%)',
@@ -4138,13 +4066,127 @@ function initFortuneWheel() {
     }
 
     const parsed = Number(normalized);
-    if (!Number.isFinite(parsed)) {
+    if (!Number.isSafeInteger(Math.round(parsed) * 1000)) {
       return null;
     }
 
     return Math.max(1, Math.round(parsed));
   };
 
+  // One draft per tab. Keep the chosen angle across reloads, never the winner
+  // or the potentially large guides, translations and timing caches.
+  const draftKey = 'pupsiktv.roulette.v1';
+  function discardDraft() {
+    try {
+      window.sessionStorage.removeItem(draftKey);
+    } catch {
+      // Storage may be disabled by the browser.
+    }
+  }
+
+  function saveDraft() {
+    if (finished || !items.length) {
+      discardDraft();
+      return;
+    }
+    try {
+      const entries = items.map((label) => {
+        const { kinopoiskId, imdbId, movie } =
+          fortuneItemMetadata.get(label) || {};
+        return { label, kinopoiskId, imdbId, movie };
+      });
+      window.sessionStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          entries,
+          eliminated: [...eliminatedItems],
+          spinDurationMs,
+          rotation,
+          pendingSpin,
+        })
+      );
+    } catch {
+      // A stale snapshot would silently undo the latest change on reload.
+      discardDraft();
+    }
+  }
+
+  function restoreDraft() {
+    try {
+      const raw = window.sessionStorage.getItem(draftKey);
+      if (raw === null) return;
+      const {
+        entries,
+        eliminated,
+        spinDurationMs: duration,
+        rotation: angle,
+        pendingSpin: spin,
+      } = JSON.parse(raw);
+      const validId = (id) =>
+        id == null || typeof id === 'string' || Number.isSafeInteger(id);
+      if (
+        !Array.isArray(entries) ||
+        !entries.length ||
+        entries.length > maxItems ||
+        !Array.isArray(eliminated) ||
+        eliminated.length > entries.length ||
+        !Number.isSafeInteger(duration) ||
+        duration < 1000 ||
+        duration % 1000 ||
+        !Number.isFinite(angle)
+      )
+        return discardDraft();
+
+      const labels = new Set();
+      for (const { label, kinopoiskId, imdbId, movie } of entries) {
+        if (
+          typeof label !== 'string' ||
+          !label ||
+          label.trim() !== label ||
+          labels.has(label) ||
+          !validId(kinopoiskId) ||
+          !validId(imdbId) ||
+          (movie != null && (typeof movie !== 'object' || Array.isArray(movie)))
+        ) {
+          return discardDraft();
+        }
+        labels.add(label);
+      }
+      if (
+        new Set(eliminated).size !== eliminated.length ||
+        eliminated.some((label) => !labels.has(label))
+      )
+        return discardDraft();
+      if (
+        spin !== null &&
+        (entries.length - eliminated.length < 2 ||
+          !Number.isFinite(spin.start) ||
+          !Number.isFinite(spin.target) ||
+          spin.start < 0 ||
+          spin.start >= Math.PI * 2 ||
+          spin.target <= spin.start ||
+          !Number.isFinite(spin.elapsed) ||
+          spin.elapsed < 0 ||
+          spin.elapsed > duration)
+      ) {
+        return discardDraft();
+      }
+
+      for (const { label, kinopoiskId, imdbId, movie } of entries) {
+        setFortuneItemMetadata(label, { kinopoiskId, imdbId, movie });
+      }
+      items = [...labels];
+      eliminated.forEach((label) => eliminatedItems.add(label));
+      spinDurationMs = duration;
+      rotation = angle;
+      pendingSpin = spin;
+      if (durationInput) durationInput.value = String(duration / 1000);
+    } catch {
+      discardDraft();
+    }
+  }
+
+  restoreDraft();
   if (durationInput) {
     const fallbackSeconds = Math.round(spinDurationMs / 1000);
     const initial = parseDurationSeconds(durationInput.value);
@@ -4155,28 +4197,25 @@ function initFortuneWheel() {
     spinDurationMs = lastValidDurationSeconds * 1000;
 
     const commitDuration = (rawValue) => {
-      const parsed = parseDurationSeconds(rawValue);
-      const seconds = parsed ?? lastValidDurationSeconds;
-      lastValidDurationSeconds = Math.max(1, seconds);
-      spinDurationMs = lastValidDurationSeconds * 1000;
-      durationInput.value = String(lastValidDurationSeconds);
+      if (pendingSpin) return;
+      const seconds =
+        parseDurationSeconds(rawValue) ?? lastValidDurationSeconds;
+      if (seconds !== lastValidDurationSeconds) {
+        lastValidDurationSeconds = seconds;
+        spinDurationMs = seconds * 1000;
+        saveDraft();
+      }
     };
 
-    durationInput.addEventListener('input', (event) => {
-      const parsed = parseDurationSeconds(event.target.value);
-      if (parsed !== null) {
-        lastValidDurationSeconds = parsed;
-        spinDurationMs = parsed * 1000;
-      }
-    });
-
-    durationInput.addEventListener('change', (event) => {
-      commitDuration(event.target.value);
-    });
-
-    durationInput.addEventListener('blur', (event) => {
-      commitDuration(event.target.value);
-    });
+    durationInput.addEventListener('input', (event) =>
+      commitDuration(event.target.value)
+    );
+    const formatDuration = () => {
+      commitDuration(durationInput.value);
+      durationInput.value = String(lastValidDurationSeconds);
+    };
+    durationInput.addEventListener('change', formatDuration);
+    durationInput.addEventListener('blur', formatDuration);
   }
 
   function normalizeAngle(angle) {
@@ -4310,13 +4349,6 @@ function initFortuneWheel() {
     return size;
   }
 
-  function parseInput(text) {
-    return text
-      .split(/\r?\n/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-
   function shuffleArray(array) {
     const cloned = [...array];
     for (let i = cloned.length - 1; i > 0; i -= 1) {
@@ -4340,7 +4372,7 @@ function initFortuneWheel() {
 
     ctx.clearRect(0, 0, w, h);
 
-    const activeItems = items.filter((item) => !eliminatedItems.has(item));
+    const activeItems = getActiveItems();
     const usePlaceholder = items.length === 0;
     const segmentCount = usePlaceholder
       ? placeholderSegmentsCount
@@ -4432,50 +4464,40 @@ function initFortuneWheel() {
     updatePointerPosition(w, h);
   }
 
-  function pickCurrentIndex() {
-    const activeItems = items.filter((item) => !eliminatedItems.has(item));
-    const n = Math.max(1, activeItems.length);
-    const seg = (Math.PI * 2) / n;
-    const normalized = normalizeAngle(pointerAngle - rotation);
-    let idx = Math.floor(normalized / seg);
-    if (idx < 0) idx += n;
-    return idx % n;
-  }
+  function finishRound() {
+    const active = getActiveItems();
+    const segmentAngle = (Math.PI * 2) / active.length;
+    const index = Math.floor(
+      normalizeAngle(pointerAngle - rotation) / segmentAngle
+    );
+    const eliminated = active[index % active.length];
+    eliminatedItems.add(eliminated);
+    lastEliminatedLabel = eliminated;
+    finished = active.length === 2;
+    pendingSpin = null;
+    spinFrame = null;
+    refreshGame();
 
-  function announceWinner(index) {
-    const activeItems = items.filter((item) => !eliminatedItems.has(item));
-    const text = activeItems[index];
-    if (!text) {
-      return;
-    }
-    if (text.trim() === kazinoWinnerLabel) {
-      playKazinoWinnerSound();
-    }
-
-    const remainingItems = activeItems.filter((item) => item !== text);
-
-    if (remainingItems.length === 0) {
-      statusEl.innerHTML = `Результат: <b>${escapeHtml(
-        text
-      )}</b><br><span class="fortune-status-success">🎉 Игра завершена! Все элементы были выбраны.</span>`;
-    } else {
-      statusEl.innerHTML = `Результат: <b>${escapeHtml(
-        text
-      )}</b><br><span class="fortune-status-remaining">Осталось элементов: ${
-        remainingItems.length
-      }</span>`;
-    }
-
-    registerElimination(text);
-    updateInputFromActiveItems();
-    drawWheel();
-
-    if (remainingItems.length === 1) {
-      showFortuneWinnerModal(remainingItems[0]);
+    if (eliminated.trim() === kazinoWinnerLabel) playKazinoWinnerSound();
+    if (finished) {
+      const [winner] = getActiveItems();
+      statusEl.textContent =
+        'Победитель — ' +
+        winner +
+        '. Для новой игры нажмите «Сбросить» или «Очистить».';
+      showFortuneWinnerModal(winner);
       return;
     }
 
-    showResultOverlay(text);
+    // The final round has its own victory theme.
+    if (typeof playLoseSound === 'function') playLoseSound();
+    statusEl.textContent =
+      'Выбывает ' +
+      eliminated +
+      '. Осталось фильмов — ' +
+      (active.length - 1) +
+      '.';
+    showResultOverlay(eliminated);
 
     const pointer = document.querySelector('.fortune-pointer');
     if (pointer && pointer.animate) {
@@ -4491,61 +4513,52 @@ function initFortuneWheel() {
   }
 
   function animate(now) {
-    if (!spinning) {
-      return;
-    }
-
-    const current = typeof now === 'number' ? now : performance.now();
-    const elapsed = current - spinStartTime;
-    const duration = Math.max(1, spinDurationMs);
-    const progress = Math.min(1, elapsed / duration);
-    const eased = easeOutCubic(progress);
-
-    rotation = startRotation + (targetRotation - startRotation) * eased;
-
+    if (!pendingSpin || spinFrame === null) return;
+    const { start, target } = pendingSpin;
+    const elapsed = Math.max(0, now - spinStartTime);
+    const progress = Math.min(1, elapsed / spinDurationMs);
+    rotation = start + (target - start) * easeOutCubic(progress);
     if (progress >= 1) {
-      rotation = normalizeAngle(rotation);
-      spinning = false;
-      if (durationInput) {
-        durationInput.disabled = false;
-      }
-      drawWheel();
-      const winner = pickCurrentIndex();
-      announceWinner(winner);
+      rotation = normalizeAngle(target);
+      finishRound();
       return;
     }
-
     drawWheel();
+    handleWheelTick((rotation * 180) / Math.PI);
+    spinFrame = requestAnimationFrame(animate);
+  }
 
-    // ============= TICK SOUND: Call handleWheelTick during spin =============
-    // Convert rotation from radians to degrees and check for segment crossings
-    const rotationDeg = (rotation * 180) / Math.PI;
-    handleWheelTick(rotationDeg);
-    // ========================================================================
+  function pauseSpin() {
+    if (!pendingSpin || spinFrame === null) return;
+    cancelAnimationFrame(spinFrame);
+    spinFrame = null;
+    pendingSpin.elapsed = Math.min(
+      spinDurationMs,
+      performance.now() - spinStartTime
+    );
+    saveDraft();
+  }
 
-    requestAnimationFrame(animate);
+  function resumeSpin() {
+    if (!pendingSpin || spinFrame !== null || !isMenuVisible()) return;
+    segmentsCount = getActiveItems().length;
+    lastTickSegmentIndex = null;
+    spinStartTime = performance.now() - pendingSpin.elapsed;
+    spinFrame = requestAnimationFrame(animate);
   }
 
   function spin() {
-    const activeItems = items.filter((item) => !eliminatedItems.has(item));
-    if (spinning || activeItems.length === 0) {
-      return;
-    }
+    const activeItems = getActiveItems();
+    if (pendingSpin || finished || activeItems.length < 2) return;
 
     stopIdleAnimation();
-
     hideResultOverlay();
-
-    // ============= TICK SOUND: Initialize tick state before spin =============
-    segmentsCount = activeItems.length;
-    lastTickSegmentIndex = null;
-    // ==========================================================================
-
+    resetFortuneAutocomplete();
     const segmentAngle = (Math.PI * 2) / activeItems.length;
-    const winnerIndex = Math.floor(Math.random() * activeItems.length);
+    const eliminationIndex = Math.floor(Math.random() * activeItems.length);
     const randomOffset = 0.15 + Math.random() * 0.7;
     const finalRotation = normalizeAngle(
-      pointerAngle - (winnerIndex + randomOffset) * segmentAngle
+      pointerAngle - (eliminationIndex + randomOffset) * segmentAngle
     );
 
     const currentRotation = normalizeAngle(rotation);
@@ -4559,131 +4572,73 @@ function initFortuneWheel() {
       Math.floor(Math.random() * 2);
     delta += extraTurns * Math.PI * 2;
 
-    startRotation = currentRotation;
-    targetRotation = startRotation + delta;
-    spinStartTime = performance.now();
-    spinning = true;
-    rotation = startRotation;
-    statusEl.textContent = 'Вращение… Удачи!';
-    if (durationInput) {
-      durationInput.disabled = true;
-    }
-    requestAnimationFrame(animate);
+    pendingSpin = {
+      start: currentRotation,
+      target: currentRotation + delta,
+      elapsed: 0,
+    };
+    saveDraft();
+    updateControls();
+    resumeSpin();
   }
 
-  function updateFromInput() {
-    if (spinning) {
-      return;
-    }
-
-    const previousActive = getActiveItems();
-    const newActiveItems = parseInput(input.value).slice(0, 128);
-    const hasActiveChanged =
-      JSON.stringify(previousActive) !== JSON.stringify(newActiveItems);
-
-    const previousItems = [...items];
-    const eliminatedSet = new Set(eliminatedOrder);
-    const remainingActive = [...newActiveItems];
-    const nextItems = [];
-    const placedEliminated = new Set();
-
-    if (previousItems.length > 0) {
-      previousItems.forEach((label) => {
-        if (eliminatedSet.has(label)) {
-          if (!placedEliminated.has(label)) {
-            nextItems.push(label);
-            placedEliminated.add(label);
-          }
-          return;
-        }
-
-        if (remainingActive.length > 0) {
-          nextItems.push(remainingActive.shift());
-        }
-      });
-    }
-
-    while (remainingActive.length > 0) {
-      nextItems.push(remainingActive.shift());
-    }
-
-    eliminatedOrder.forEach((label) => {
-      if (!placedEliminated.has(label)) {
-        nextItems.push(label);
-        placedEliminated.add(label);
-      }
+  function updateControls() {
+    const active = getActiveItems();
+    const locked = Boolean(pendingSpin || finished);
+    if (durationInput) durationInput.disabled = Boolean(pendingSpin);
+    if (fortuneItemInput) fortuneItemInput.disabled = locked;
+    if (clearBtn) clearBtn.disabled = Boolean(pendingSpin) || !items.length;
+    if (resetBtn)
+      resetBtn.disabled = Boolean(pendingSpin) || !eliminatedItems.size;
+    if (shuffleBtn) shuffleBtn.disabled = locked || active.length < 2;
+    itemsListEl?.querySelectorAll('.fortune-items-remove').forEach((button) => {
+      button.disabled = locked;
     });
-
-    items = nextItems;
-    eliminatedItems = new Set(eliminatedOrder);
-    if (hasActiveChanged) {
-      lastEliminatedLabel = null;
-    }
-
-    fortuneItemMetadata.forEach((_, label) => {
-      if (!items.includes(label)) {
-        fortuneItemMetadata.delete(label);
-        fortuneParentGuideLoads.delete(label);
-      }
-    });
-
-    syncIdleAnimation();
-    drawWheel();
-    hideResultOverlay();
-
-    const activeItems = getActiveItems();
-    if (items.length === 0) {
-      statusEl.textContent = 'Добавьте элементы в список для создания колеса.';
-    } else if (activeItems.length === 0) {
-      statusEl.innerHTML =
-        '<span class="fortune-status-success">🎉 Все элементы были исключены! Добавьте новые или очистите список.</span>';
-    } else if (activeItems.length === 1) {
-      statusEl.textContent =
-        'Добавьте больше активных элементов или нажмите на колесо для вращения.';
+    if (finished) return;
+    if (pendingSpin) {
+      statusEl.textContent = 'Вращение… Удачи!';
+    } else if (active.length < 2) {
+      statusEl.textContent = active.length
+        ? 'Добавьте ещё один фильм для начала игры.'
+        : 'Добавьте минимум два фильма для начала игры.';
     } else {
       statusEl.textContent = 'Нажмите на колесо, чтобы запустить вращение.';
     }
+  }
 
+  function refreshGame() {
+    saveDraft();
+    hideResultOverlay();
     renderFortuneItemsList();
+    updateControls();
+    syncIdleAnimation();
+    drawWheel();
   }
 
   function clearInput() {
-    input.value = '';
+    if (pendingSpin) return;
     items = [];
+    finished = false;
     eliminatedItems.clear();
     fortuneItemMetadata.clear();
-    clearEliminatedHistory();
-    lastEliminatedLabel = null;
-    hideResultOverlay();
-    updateFromInput();
+    resetFortuneDuplicateState();
+    resetFortuneAutocomplete();
+    if (fortuneItemInput) fortuneItemInput.value = '';
+    refreshGame();
   }
 
   function reshuffle() {
-    if (!items.length) {
-      return;
-    }
+    if (pendingSpin || finished || getActiveItems().length < 2) return;
     items = shuffleArray(items);
-    updateInputFromActiveItems();
-    drawWheel();
-    hideResultOverlay();
-    statusEl.textContent = 'Порядок пунктов перемешан.';
+    refreshGame();
+    statusEl.textContent = 'Порядок фильмов перемешан.';
   }
 
   function resetEliminated() {
+    if (pendingSpin || !eliminatedItems.size) return;
+    finished = false;
     eliminatedItems.clear();
-    clearEliminatedHistory();
-    lastEliminatedLabel = null;
-    updateInputFromActiveItems();
-    drawWheel();
-    hideResultOverlay();
-    const activeItems = items.filter((item) => !eliminatedItems.has(item));
-    if (activeItems.length > 1) {
-      statusEl.textContent =
-        'Все элементы восстановлены. Нажмите на колесо для вращения.';
-    } else if (activeItems.length === 1) {
-      statusEl.textContent =
-        'Добавьте больше активных элементов или нажмите на колесо для вращения.';
-    }
+    refreshGame();
   }
 
   if (fortuneItemInput) {
@@ -4703,11 +4658,6 @@ function initFortuneWheel() {
       addFortuneItem(rawValue);
     });
   }
-
-  input.addEventListener('input', updateFromInput);
-  input.addEventListener('paste', () => {
-    setTimeout(updateFromInput, 10);
-  });
 
   if (typeof ResizeObserver === 'function') {
     const resizeObserver = new ResizeObserver(() => {
@@ -4749,13 +4699,20 @@ function initFortuneWheel() {
     shuffleBtn.addEventListener('click', reshuffle);
   }
 
-  input.value = items.join('\n');
-  drawWheel();
+  window.addEventListener('pagehide', pauseSpin);
+  window.addEventListener('pageshow', resumeSpin);
   renderFortuneItemsList();
+  updateControls();
+  drawWheel();
   syncIdleAnimation();
 
   return {
+    pauseSpin,
+    canEdit() {
+      return !pendingSpin && !finished;
+    },
     handleMenuOpen() {
+      resumeSpin();
       drawWheel();
       setTimeout(drawWheel, 320);
       syncIdleAnimation();
