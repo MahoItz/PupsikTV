@@ -22,7 +22,7 @@
     <link rel="stylesheet" href="style/watchlist.css">
     <link rel="stylesheet" href="style/modals.css?v=20261027-5">
     <link rel="stylesheet" href="style/rating-modals.css">
-    <link rel="stylesheet" href="style/forms.css?v=20261027-dropdown-1">
+    <link rel="stylesheet" href="style/forms.css?v=20261230-plan-1">
     <link rel="stylesheet" href="style/ratings.css">
     <link rel="stylesheet" href="style/responsive.css">
     <link rel="stylesheet" href="style/file-upload.css">
@@ -920,36 +920,59 @@
             </form>
         </div>
     </div>
-    <div id="planDateModal" class="modal">
-        <div class="modal-content">
-            <span class="close" onclick="closeModal('planDateModal')">&times;</span>
-            <h2>Запланировать просмотр</h2>
-            <p id="planDateMovieTitle" class="modal-subtitle"></p>
-            <form id="planDateForm">
-                <div class="datetime-picker">
-                    <div class="form-group plan-date-group">
-                        <label for="planDateInput">Дата:</label>
-                        <input type="date" id="planDateInput" class="plan-date-input" aria-hidden="true" tabindex="-1">
-                        <div class="plan-calendar" aria-label="Календарь">
-                            <div class="plan-calendar-header">
-                                <button type="button" class="plan-calendar-nav" id="planCalendarPrev"
-                                    aria-label="Предыдущий месяц">‹</button>
-                                <div id="planCalendarMonthLabel" class="plan-calendar-month"></div>
-                                <button type="button" class="plan-calendar-nav" id="planCalendarNext"
-                                    aria-label="Следующий месяц">›</button>
-                            </div>
-                            <div class="plan-calendar-grid" id="planCalendarGrid" role="grid"></div>
-                        </div>
+    <dialog id="planDateModal" class="plan-dialog" aria-labelledby="planTitle" aria-describedby="planDateMovieTitle">
+        <form id="planDateForm">
+            <div class="plan-heading">
+                <div>
+                    <h2 id="planTitle">Запланировать просмотр</h2>
+                    <p id="planDateMovieTitle"></p>
+                </div>
+                <button type="button" class="plan-close" aria-label="Закрыть">×</button>
+            </div>
+            <fieldset class="datetime-picker">
+                <div class="plan-date-group" role="group" aria-labelledby="planCalendarMonthLabel">
+                    <input type="hidden" id="planDateInput">
+                    <div class="plan-calendar-header">
+                        <button type="button" class="plan-calendar-nav" id="planCalendarPrev"
+                            aria-label="Предыдущий месяц">‹</button>
+                        <div id="planCalendarMonthLabel" class="plan-calendar-month" aria-live="polite"></div>
+                        <button type="button" class="plan-calendar-nav" id="planCalendarNext"
+                            aria-label="Следующий месяц">›</button>
                     </div>
-                    <div class="form-group plan-time-group">
-                        <label for="planTimeInput">Время:</label>
-                        <input type="time" id="planTimeInput" class="plan-time-input-field" placeholder="ЧЧ:ММ">
+                    <div class="plan-calendar-grid" id="planCalendarGrid"></div>
+                    <div class="plan-shortcuts">
+                        <button type="button" data-plan-day="0">Сегодня</button>
+                        <button type="button" data-plan-day="1">Завтра</button>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-primary" style="width: 100%;">Сохранить</button>
-            </form>
-        </div>
-    </div>
+                <div class="plan-time-group">
+                    <div class="plan-time-label">
+                        <label for="planTimeInput">Начало</label>
+                        <span id="planTimeZone"></span>
+                    </div>
+                    <div class="plan-adjust">
+                        <button type="button" data-plan-step="-15" aria-label="На 15 минут раньше">−15</button>
+                        <input type="time" id="planTimeInput" aria-describedby="planTimeZone">
+                        <button type="button" data-plan-step="15" aria-label="На 15 минут позже">+15</button>
+                    </div>
+                    <div class="plan-presets">
+                        <button type="button" data-plan-time="18:00">18:00</button>
+                        <button type="button" data-plan-time="19:00">19:00</button>
+                        <button type="button" data-plan-time="20:00">20:00</button>
+                        <button type="button" data-plan-time="21:00">21:00</button>
+                        <button type="button" data-plan-time="22:00">22:00</button>
+                        <button type="button" data-plan-time="23:00">23:00</button>
+                    </div>
+                    <button type="button" data-plan-time="">Без времени</button>
+                </div>
+            </fieldset>
+            <p id="planError" role="alert" hidden></p>
+            <footer class="plan-footer">
+                <output id="planSummary" for="planDateInput planTimeInput"></output>
+                <button type="submit" class="plan-save">Сохранить</button>
+            </footer>
+        </form>
+    </dialog>
     <!-- Модальное окно добавления игры -->
     <div id="addGameModal" class="modal">
         <div class="modal-content">

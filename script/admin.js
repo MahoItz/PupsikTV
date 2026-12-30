@@ -2689,40 +2689,29 @@ document
   ?.addEventListener('submit', async function (e) {
     e.preventDefault();
 
-    if (planDateOrderId === null) return;
+    const save = this.querySelector('.plan-save');
+    if (!planDialog.open || save.disabled) return;
 
-    const isGamePlan = planDateOrderType === 'game';
+    const id = planDateOrderId;
+    const type = planDateOrderType;
+    const isCurrent = () => planDialog.open && planDateOrderId === id && planDateOrderType === type;
+    const isGamePlan = type === 'game';
     const orders = isGamePlan ? gameOrders : watchlist;
-    const order = orders.find((o) => o.id === planDateOrderId);
-    const dateInput = document.getElementById('planDateInput');
-    const timeInput = document.getElementById('planTimeInput');
-    const dateValue = dateInput?.value?.trim();
-    const timeValue = timeInput?.value?.trim();
-
-    let planValue = null;
-
-    if (dateValue && !timeValue) {
-      const dateOnly = new Date(`${dateValue}T00:00`);
-
-      if (Number.isNaN(dateOnly.getTime())) {
-        alert('Некорректная дата. Проверьте ввод.');
-        return;
-      }
-
-      planValue = `${dateValue}T00:00`;
-    } else if (!dateValue && timeValue) {
-      alert('Чтобы указать время, заполните дату или очистите оба поля.');
+    const order = orders.find((o) => o.id === id);
+    const date = planDateInput.value;
+    const time = planTimeInput.value;
+    const start = new Date(`${date}T${time || '00:00'}`);
+    if (!Number.isFinite(start.getTime()) || (time && formatTimeLocal(start) !== time)) {
+      planError.textContent = 'Проверьте дату и время в вашем часовом поясе.';
+      planError.hidden = false;
       return;
-    } else if (dateValue && timeValue) {
-      const combinedValue = new Date(`${dateValue}T${timeValue}`);
-
-      if (Number.isNaN(combinedValue.getTime())) {
-        alert('Некорректная дата или время. Проверьте ввод.');
-        return;
-      }
-
-      planValue = combinedValue.toISOString();
     }
+    const planValue = time ? start.toISOString() : `${date}T00:00`;
+    const fields = this.querySelector('fieldset');
+    fields.disabled = true;
+    save.disabled = true;
+    save.textContent = 'Сохраняем…';
+    planError.hidden = true;
 
     try {
       const column = isGamePlan ? 'game_plan_date' : 'plan_date';
@@ -2738,22 +2727,20 @@ document
           body: JSON.stringify({
             action: 'update_item',
             table: isGamePlan ? 'Game_Orders' : 'Movie_Orders',
-            id: planDateOrderId,
+            id,
             changes: { [column]: planValue },
           }),
         }
       );
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
+      if (!response.ok || !payload?.row?.[column]) {
         throw Object.assign(
           new Error(payload?.error || `Plan date update failed: ${response.status}`),
           { status: response.status }
         );
       }
-      const data = payload?.row;
-
       if (order) {
-        order.planDate = data?.[column] || null;
+        order.planDate = payload.row[column];
       }
 
       if (isGamePlan) {
@@ -2761,16 +2748,21 @@ document
       } else {
         renderWatchlist();
       }
-      closeModal('planDateModal');
+      if (isCurrent()) planDialog.close();
     } catch (err) {
       console.error('Error updating plan date', err);
-      showToastNotification(
-        'Не удалось сохранить время просмотра. Попробуйте ещё раз.',
-        'error'
-      );
+      const message = 'Не удалось сохранить дату. Попробуйте ещё раз.';
+      if (isCurrent()) {
+        planError.textContent = message;
+        planError.hidden = false;
+        planError.scrollIntoView({ block: 'nearest' });
+      } else {
+        showToastNotification(message, 'error');
+      }
     } finally {
-      planDateOrderId = null;
-      planDateOrderType = 'movie';
+      fields.disabled = false;
+      save.disabled = false;
+      save.textContent = 'Сохранить';
     }
   });
 
@@ -3320,177 +3312,189 @@ async function confirmDeleteGameOrder() {
   closeModal('confirmDeleteGameOrderModal');
 }
 
-const PLAN_MONTH_NAMES = [
-  'Январь',
-  'Февраль',
-  'Март',
-  'Апрель',
-  'Май',
-  'Июнь',
-  'Июль',
-  'Август',
-  'Сентябрь',
-  'Октябрь',
-  'Ноябрь',
-  'Декабрь',
-];
+const planDialog = document.getElementById('planDateModal');
+const planDateInput = document.getElementById('planDateInput');
+const planTimeInput = document.getElementById('planTimeInput');
+const planError = document.getElementById('planError');
+let planCalendarMonth;
+let planDuration = 0;
 
-let planCalendarYear = null;
+// The public schedule distinguishes a date without a time from an ISO instant.
+function isUntimedPlan(value) {
+  return /^\d{4}-\d{2}-\d{2}(?:T00:00(?::00)?)?$/.test(value);
+}
 
-let planCalendarMonth = null;
-
-function renderPlanCalendar(selectedDateStr = '') {
-  const grid = document.getElementById('planCalendarGrid');
-  const label = document.getElementById('planCalendarMonthLabel');
-  const dateInput = document.getElementById('planDateInput');
-  if (!grid || planCalendarYear === null || planCalendarMonth === null) return;
-
-  const today = new Date();
-  const selectedDate = selectedDateStr ? new Date(selectedDateStr) : null;
-
-  const firstDay = new Date(planCalendarYear, planCalendarMonth, 1);
-  const daysInMonth = new Date(
-    planCalendarYear,
-    planCalendarMonth + 1,
-    0
-  ).getDate();
-  const monthName = PLAN_MONTH_NAMES[planCalendarMonth];
-  if (label) {
-    label.textContent = `${monthName} ${planCalendarYear}`;
+function suggestPlanStart(orders, now = new Date()) {
+  let last = null;
+  for (const order of orders) {
+    if (!order.planDate || isUntimedPlan(order.planDate)) continue;
+    const start = Date.parse(order.planDate);
+    if (Number.isFinite(start) && (!last || start > last.start)) {
+      last = { start, duration: parseDuration(order.length) };
+    }
   }
 
-  grid.innerHTML = '';
+  // Include a ten-minute break, then round the whole timestamp across midnight.
+  const next = last?.duration > 0 ? last.start + (last.duration + 10) * 60000 : 0;
+  const step = 5 * 60000;
+  return new Date(Math.ceil(Math.max(now.getTime(), next) / step) * step);
+}
 
-  const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-  weekdays.forEach((name) => {
-    const cell = document.createElement('div');
+function updatePlanSummary() {
+  const date = planDateInput.value;
+  const time = planTimeInput.value;
+  const start = new Date(`${date}T${time || '12:00'}`);
+  const summary = document.getElementById('planSummary');
+  const day = start.toLocaleDateString('ru-RU', {
+    weekday: 'short', day: 'numeric', month: 'long', year: 'numeric',
+  });
+  const zone = new Intl.DateTimeFormat('ru-RU', { timeZoneName: 'shortOffset' })
+    .formatToParts(start).find((part) => part.type === 'timeZoneName').value;
+  document.getElementById('planTimeZone').textContent =
+    start.getTimezoneOffset() === -180 ? 'МСК' : `Местное · ${zone}`;
+
+  let interval = time || 'Без времени';
+  if (time && planDuration > 0) {
+    const end = new Date(start.getTime() + planDuration * 60000);
+    interval += ` – ${formatTimeLocal(end)}`;
+    if (formatDateLocal(end) !== date) {
+      const endDay = end.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+      interval += ` (${endDay.replace(' ', '\u00a0')})`;
+    }
+  }
+  const timeLabel = document.createElement('strong');
+  timeLabel.textContent = interval;
+  summary.replaceChildren(day[0].toUpperCase() + day.slice(1), timeLabel);
+
+  for (const button of planDialog.querySelectorAll('[data-plan-time]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.planTime === time));
+  }
+  for (const button of planDialog.querySelectorAll('[data-plan-step]')) {
+    button.disabled = !time;
+  }
+  for (const button of planDialog.querySelectorAll('[data-plan-day]')) {
+    const target = new Date();
+    target.setDate(target.getDate() + Number(button.dataset.planDay));
+    button.setAttribute('aria-pressed', String(formatDateLocal(target) === date));
+  }
+  planError.hidden = true;
+}
+
+function selectPlanDate(date) {
+  planDateInput.value = formatDateLocal(date);
+  planCalendarMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+  renderPlanCalendar();
+  updatePlanSummary();
+}
+
+function renderPlanCalendar() {
+  const grid = document.getElementById('planCalendarGrid');
+  const year = planCalendarMonth.getFullYear();
+  const month = planCalendarMonth.getMonth();
+  const today = formatDateLocal(new Date());
+  const monthName = planCalendarMonth.toLocaleDateString('ru-RU', { month: 'long' });
+  document.getElementById('planCalendarMonthLabel').textContent =
+    `${monthName[0].toUpperCase()}${monthName.slice(1)} ${year}`;
+
+  grid.replaceChildren();
+  for (const name of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']) {
+    const cell = document.createElement('span');
     cell.className = 'plan-calendar-weekday';
     cell.textContent = name;
     grid.appendChild(cell);
-  });
-
-  const firstWeekday = (firstDay.getDay() + 6) % 7;
-  for (let i = 0; i < firstWeekday; i += 1) {
-    const empty = document.createElement('div');
-    empty.className = 'plan-calendar-day is-outside';
-    grid.appendChild(empty);
   }
 
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
   for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = new Date(year, month, day);
+    const value = formatDateLocal(date);
     const cell = document.createElement('button');
     cell.type = 'button';
     cell.className = 'plan-calendar-day';
     cell.textContent = String(day);
-
-    const cellDate = new Date(planCalendarYear, planCalendarMonth, day);
-    const cellDateStr = formatDateLocal(cellDate);
-
-    if (
-      cellDate.getFullYear() === today.getFullYear() &&
-      cellDate.getMonth() === today.getMonth() &&
-      cellDate.getDate() === today.getDate()
-    ) {
-      cell.classList.add('is-today');
-    }
-
-    if (selectedDate && formatDateLocal(selectedDate) === cellDateStr) {
-      cell.classList.add('is-selected');
-    }
-
+    cell.tabIndex = -1;
+    if (day === 1) cell.style.gridColumnStart = (date.getDay() + 6) % 7 + 1;
+    cell.setAttribute('aria-label', date.toLocaleDateString('ru-RU', { dateStyle: 'full' }));
+    cell.setAttribute('aria-pressed', String(value === planDateInput.value));
+    if (value === today) cell.setAttribute('aria-current', 'date');
     cell.addEventListener('click', () => {
-      if (dateInput) {
-        dateInput.value = cellDateStr;
-      }
-      renderPlanCalendar(cellDateStr);
+      selectPlanDate(date);
+      grid.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
     });
-
     grid.appendChild(cell);
   }
+  const active = grid.querySelector('[aria-pressed="true"]') ||
+    grid.querySelector('[aria-current]') || grid.querySelector('button');
+  active.tabIndex = 0;
 }
 
 function openPlanDateModal(id, type = 'movie') {
+  const isGame = type === 'game';
+  const orders = isGame ? gameOrders : watchlist;
+  const order = orders.find((item) => item.id === id);
+  if (!order) return;
   planDateOrderId = id;
   planDateOrderType = type;
-  const isGamePlan = type === 'game';
-  const orders = isGamePlan ? gameOrders : watchlist;
-  const order = orders.find((o) => o.id === id);
-  const titleEl = document.getElementById('planDateMovieTitle');
-  if (titleEl) {
-    titleEl.textContent = order?.title || '';
+  planDuration = isGame ? 0 : parseDuration(order.length);
+  document.getElementById('planTitle').textContent =
+    isGame ? 'Запланировать игру' : 'Запланировать просмотр';
+  document.getElementById('planDateMovieTitle').textContent = order.title;
+
+  const untimed = isUntimedPlan(order.planDate);
+  const saved = new Date(untimed ? `${order.planDate.slice(0, 10)}T12:00` : order.planDate);
+  const start = order.planDate && Number.isFinite(saved.getTime()) ? saved : suggestPlanStart(orders);
+  planTimeInput.value = untimed ? '' : formatTimeLocal(start);
+  selectPlanDate(start);
+  planDialog.showModal();
+  planDialog.scrollTop = 0;
+}
+
+function initPlanDateForm() {
+  planDialog.querySelector('.plan-close').onclick = () => planDialog.close();
+  planDialog.addEventListener('click', (event) => {
+    if (event.target === planDialog) planDialog.close();
+  });
+  planTimeInput.addEventListener('input', updatePlanSummary);
+  for (const button of planDialog.querySelectorAll('[data-plan-day]')) {
+    button.onclick = () => {
+      const date = new Date();
+      date.setDate(date.getDate() + Number(button.dataset.planDay));
+      selectPlanDate(date);
+    };
   }
-  const dateEl = document.getElementById('planDateInput');
-  const timeEl = document.getElementById('planTimeInput');
-
-  let dateValue = '';
-  let timeValue = '';
-
-  if (order?.planDate) {
-    dateValue = formatDateLocal(order.planDate);
-    timeValue = formatTimeLocal(order.planDate);
-  } else {
-    // Auto-calculate from last scheduled item
-    const scheduled = orders.filter((o) => o.planDate && o.id !== id);
-    if (scheduled.length > 0) {
-      // Find max date+time
-      const last = scheduled.reduce((prev, current) => {
-        return new Date(prev.planDate) > new Date(current.planDate)
-          ? prev
-          : current;
-      });
-
-      if (last && last.length) {
-        const lastDate = new Date(last.planDate);
-        const duration = parseDuration(last.length);
-
-        // Add duration and 10 min break
-        const targetTime = new Date(
-          lastDate.getTime() + (duration + 10) * 60000
-        );
-
-        // Round up to nearest 5 min
-        const m = targetTime.getMinutes();
-        const r = m % 5;
-        if (r !== 0) {
-          targetTime.setMinutes(m + (5 - r));
-          targetTime.setSeconds(0);
-          targetTime.setMilliseconds(0);
-        }
-
-        // Set date to last movie's date (per instructions)
-        dateValue = formatDateLocal(last.planDate);
-
-        // Set time to calculated time
-        const hh = String(targetTime.getHours()).padStart(2, '0');
-        const mm = String(targetTime.getMinutes()).padStart(2, '0');
-        timeValue = `${hh}:${mm}`;
-      }
-    }
+  for (const button of planDialog.querySelectorAll('[data-plan-time]')) {
+    button.onclick = () => {
+      planTimeInput.value = button.dataset.planTime;
+      updatePlanSummary();
+    };
   }
-
-  if (!dateValue) {
-    dateValue = formatDateLocal(new Date());
+  for (const button of planDialog.querySelectorAll('[data-plan-step]')) {
+    button.onclick = () => {
+      const date = new Date(`${planDateInput.value}T${planTimeInput.value}`);
+      date.setMinutes(date.getMinutes() + Number(button.dataset.planStep));
+      planTimeInput.value = formatTimeLocal(date);
+      selectPlanDate(date);
+    };
   }
-  if (!timeValue) {
-    const now = new Date();
-    const minutes = now.getMinutes();
-    const rounded = minutes % 5 === 0 ? minutes : minutes + (5 - (minutes % 5));
-    now.setMinutes(rounded);
-    now.setSeconds(0);
-    now.setMilliseconds(0);
-    timeValue = formatTimeLocal(now);
+  function changeMonth(delta) {
+    planCalendarMonth.setMonth(planCalendarMonth.getMonth() + delta);
+    renderPlanCalendar();
   }
-
-  if (dateEl) {
-    dateEl.value = dateValue;
-  }
-  if (timeEl) {
-    timeEl.value = timeValue;
-  }
-  const baseDate = dateValue ? new Date(dateValue) : new Date();
-  planCalendarYear = baseDate.getFullYear();
-  planCalendarMonth = baseDate.getMonth();
-  renderPlanCalendar(dateValue);
-  document.getElementById('planDateModal').style.display = 'block';
+  document.getElementById('planCalendarPrev').onclick = () => changeMonth(-1);
+  document.getElementById('planCalendarNext').onclick = () => changeMonth(1);
+  const grid = document.getElementById('planCalendarGrid');
+  grid.addEventListener('keydown', (event) => {
+    const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    const date = new Date(planCalendarMonth);
+    date.setDate(Number(event.target.textContent) + delta);
+    if (date.getMonth() !== planCalendarMonth.getMonth()) changeMonth(Math.sign(delta));
+    grid.querySelector('[tabindex="0"]').tabIndex = -1;
+    const target = grid.querySelectorAll('button')[date.getDate() - 1];
+    target.tabIndex = 0;
+    target.focus();
+  });
 }
 
 function switchMode(mode) {
@@ -4326,33 +4330,7 @@ function initAdminFeatures() {
   initUserPickers();
   setupRatingStars();
   initFileUpload();
-  const planPrev = document.getElementById('planCalendarPrev');
-  const planNext = document.getElementById('planCalendarNext');
-  if (planPrev && planNext) {
-    planPrev.addEventListener('click', () => {
-      if (typeof planCalendarMonth !== 'number') return;
-      if (planCalendarMonth === 0) {
-        planCalendarMonth = 11;
-        planCalendarYear -= 1;
-      } else {
-        planCalendarMonth -= 1;
-      }
-      const current = document.getElementById('planDateInput')?.value || '';
-      renderPlanCalendar(current);
-    });
-
-    planNext.addEventListener('click', () => {
-      if (typeof planCalendarMonth !== 'number') return;
-      if (planCalendarMonth === 11) {
-        planCalendarMonth = 0;
-        planCalendarYear += 1;
-      } else {
-        planCalendarMonth += 1;
-      }
-      const current = document.getElementById('planDateInput')?.value || '';
-      renderPlanCalendar(current);
-    });
-  }
+  initPlanDateForm();
 
   const adminForm = document.getElementById('adminLoginForm');
   if (adminForm)

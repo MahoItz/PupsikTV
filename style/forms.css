@@ -175,14 +175,6 @@
     background: rgba(255, 108, 66, 0.28);
 }
 
-.datetime-picker {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 14px 18px;
-    align-items: start;
-    margin-top: 6px;
-}
-
 .input-with-icon {
     position: relative;
     display: flex;
@@ -224,42 +216,303 @@
     background: rgba(0, 212, 255, 0.04);
 }
 
-.plan-date-group {
+.plan-dialog {
+    width: min(680px, calc(100vw - 20px));
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    border: 1px solid rgba(174, 150, 225, 0.3);
+    border-radius: 18px;
+    background: #111325;
+    color: var(--text-primary);
+    box-shadow: 0 24px 80px #0009;
+    overscroll-behavior: contain;
+    scroll-padding-bottom: 100px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+}
+
+.plan-dialog::backdrop {
+    background: rgba(4, 5, 14, 0.8);
+    backdrop-filter: blur(6px);
+}
+
+body:has(.plan-dialog[open]) {
+    overflow: hidden;
+}
+
+.plan-dialog form {
+    padding: 22px 26px 0;
+}
+
+.plan-heading,
+.plan-footer,
+.plan-time-label {
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.plan-heading {
+    align-items: flex-start;
+    overflow-wrap: anywhere;
+}
+
+.plan-heading h2 {
+    font-size: 1.35rem;
+}
+
+#planDateMovieTitle {
+    margin-top: 3px;
+    color: #c4b5ee;
+    font-weight: 600;
+}
+
+.plan-dialog button {
+    min-height: 38px;
+    padding: 0 4px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    color: inherit;
+    background: #ffffff08;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.plan-dialog .plan-close,
+.plan-dialog .plan-calendar-nav {
+    width: 38px;
+    flex-shrink: 0;
+    font-size: 1.5rem;
+    font-weight: 400;
+    line-height: 1;
+}
+
+.datetime-picker {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 26px;
+    min-width: 0;
+    padding: 20px 0;
+    margin-top: 18px;
+    border: 0;
+    border-top: 1px solid var(--border-color);
+}
+
+.plan-dialog .plan-calendar-grid {
+    gap: 4px;
+    height: 257px;
+    grid-template-rows: auto;
+    grid-auto-rows: 1fr;
+    margin-bottom: 12px;
+}
+
+.plan-dialog .plan-calendar-day {
+    height: auto;
+    min-height: 0;
+    background: transparent;
+    border-color: transparent;
+    transition: none;
+}
+
+.plan-dialog .plan-calendar-day[aria-current] {
+    border-color: var(--secondary-color);
+    color: var(--secondary-color);
+}
+
+.plan-shortcuts,
+.plan-presets,
+.plan-adjust {
+    display: grid;
     gap: 8px;
 }
 
-.plan-date-input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-    height: 0;
-    width: 0;
+.plan-shortcuts {
+    grid-template-columns: 1fr 1fr;
 }
-
 
 .plan-time-group {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    padding-left: 26px;
+    border-left: 1px solid var(--border-color);
+    gap: 12px;
 }
 
-.plan-time-input-field {
-    padding: 10px 12px;
-    border-radius: var(--border-radius-small);
-    background: rgba(0, 0, 0, 0.35);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: var(--text-primary);
+.plan-time-label {
+    min-height: 38px;
     font-weight: 700;
-    letter-spacing: 0.04em;
 }
 
-.plan-time-input-field:focus {
-    outline: none;
-    border-color: var(--secondary-color);
-    box-shadow: 0 0 18px rgba(0, 212, 255, 0.25);
-    background: rgba(0, 212, 255, 0.04);
+#planTimeZone {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
+.plan-adjust {
+    grid-template-columns: 48px minmax(0, 1fr) 48px;
+}
+
+#planTimeInput {
+    min-width: 0;
+    width: 100%;
+    height: 56px;
+    padding: 0 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 212, 255, 0.35);
+    background: #090c19;
+    color: inherit;
+    font: inherit;
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.plan-presets {
+    grid-template-columns: repeat(3, 1fr);
+    flex: 1;
+    margin-block: 6px;
+}
+
+.plan-dialog button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.plan-dialog button:enabled:hover {
+    background: #ffffff15;
+    border-color: #ffffff40;
+}
+
+.plan-dialog button[aria-pressed="true"] {
+    background: #00d4ff1c;
+    border-color: #00d4ff99;
+    color: var(--secondary-color);
+}
+
+.plan-dialog .plan-calendar-day[aria-pressed="true"] {
+    background: var(--secondary-color);
+    color: #0a0a0f;
+}
+
+.plan-dialog :is(button, input):focus-visible {
+    outline: 2px solid #c4b5ee;
+    outline-offset: 1px;
+}
+
+#planError {
+    margin-bottom: 12px;
+    color: #ffad98;
+}
+
+.plan-footer {
+    position: sticky;
+    bottom: 0;
+    padding: 18px 0;
+    background: #111325;
+    border-top: 1px solid var(--border-color);
+}
+
+#planSummary {
+    display: grid;
+    gap: 2px;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+#planSummary strong {
+    color: var(--text-primary);
+    font-size: 1.1rem;
+}
+
+.plan-dialog .plan-save {
+    background: var(--primary-color);
+    color: #170f15;
+    font-weight: 700;
+    font-size: 1rem;
+    padding: 0 28px;
+    min-height: 46px;
+}
+
+.plan-dialog .plan-save:enabled:hover {
+    background: #ff8a65;
+}
+
+@media (max-width: 640px) {
+    .plan-dialog form {
+        padding: 14px 14px 0;
+    }
+
+    .plan-heading h2 {
+        font-size: 1.08rem;
+    }
+
+    .datetime-picker {
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: 12px;
+        padding: 12px 0;
+        gap: 14px;
+    }
+
+    .plan-dialog .plan-calendar-grid {
+        height: 233px;
+        gap: 2px;
+        margin-bottom: 8px;
+    }
+
+    .plan-time-group {
+        padding: 12px 0 0;
+        border-left: 0;
+        border-top: 1px solid var(--border-color);
+        gap: 8px;
+    }
+
+    .plan-time-label {
+        min-height: 0;
+    }
+
+    #planTimeInput {
+        height: 46px;
+    }
+
+    .plan-presets {
+        margin: 0;
+    }
+
+    .plan-footer {
+        padding: 12px 0;
+    }
+
+    .plan-dialog .plan-save {
+        padding: 0 12px;
+    }
+
+    #planSummary {
+        font-size: 0.8rem;
+    }
+
+    #planSummary strong {
+        font-size: 0.95rem;
+    }
+}
+
+@media (max-width: 360px) {
+    .plan-heading h2 {
+        font-size: 1rem;
+    }
+
+    .plan-dialog .plan-calendar-grid {
+        height: 215px;
+    }
+
+    .plan-dialog .plan-save {
+        padding: 0 8px;
+        font-size: 0.9rem;
+    }
 }
 
 .plan-calendar {
