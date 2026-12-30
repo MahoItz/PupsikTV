@@ -2067,38 +2067,48 @@
             </div>
         </div>
     </div>
-    <div id="fortuneWinnerModal" class="modal">
+    <div id="fortuneWinnerModal" class="modal" role="dialog" aria-modal="true"
+        aria-labelledby="fortuneWinnerHeading fortuneWinnerFilmName">
+        <div class="fortune-confetti" aria-hidden="true"></div>
         <div class="modal-content fortune-winner-content">
-            <span class="close" onclick="closeFortuneWinnerModal()">&times;</span>
-            <h2>Выигравший фильм</h2>
-            <div class="fortune-winner-body">
-                <div class="fortune-winner-poster">
-                    <img id="fortuneWinnerPoster" src="images/placeholder-poster.webp"
-                        alt="Постер выигравшего фильма" loading="lazy">
-                    <span class="fortune-winner-chip">Победитель рулетки</span>
-                </div>
-                <div class="fortune-winner-details">
-                    <p id="fortuneWinnerFilmName" class="modal-film-name"></p>
-                    <p id="fortuneWinnerOriginalTitle" class="fortune-winner-original"></p>
-                    <div class="fortune-winner-meta">
-                        <span id="fortuneWinnerYear" class="fortune-winner-badge"></span>
-                    </div>
-                    <div class="form-group user-picker-group fortune-winner-order-group">
-                        <label for="fortuneWinnerOrderBy">Кто заказал:</label>
-                        <div class="fortune-winner-order-row">
-                            <div class="user-picker-input">
-                                <input type="text" autocomplete="off" id="fortuneWinnerOrderBy" placeholder="Ник" required>
-                                <div class="user-picker-dropdown"></div>
-                            </div>
-                            <button id="fortuneWinnerSave" type="button" class="btn btn-primary">Сохранить</button>
-                        </div>
-                        <p id="fortuneWinnerSaveStatus" class="fortune-winner-save-status" aria-live="polite"></p>
-                    </div>
-                </div>
+            <button type="button" class="close" id="fortuneWinnerCancel" aria-label="Закрыть">&times;</button>
+            <div class="fortune-winner-poster">
+                <img id="fortuneWinnerPoster" alt="Постер выигравшего фильма">
             </div>
-            <div class="fortune-winner-actions">
-                <button id="fortuneWinnerWatch" class="btn btn-primary">Смотреть</button>
-                <button id="fortuneWinnerCancel" class="btn btn-secondary">Закрыть</button>
+            <div class="fortune-winner-details">
+                <div id="fortuneWinnerHeading" class="fortune-winner-heading">
+                    <svg width="30" height="27" viewBox="0 0 32 28" fill="currentColor" aria-hidden="true">
+                        <path d="M2 7l7 6 7-11 7 11 7-6-4 14H6zM6 23h20v3H6z"/>
+                        <path d="M16 11l2.5 4-2.5 4-2.5-4z" fill="#744515"/>
+                    </svg>
+                    Победитель рулетки
+                </div>
+                <h2 id="fortuneWinnerFilmName"></h2>
+                <p id="fortuneWinnerOriginalTitle" class="fortune-winner-original"></p>
+                <div class="fortune-winner-meta">
+                    <span id="fortuneWinnerYear"></span>
+                    <span id="fortuneWinnerRating" hidden></span>
+                </div>
+                <div class="form-group user-picker-group fortune-winner-order-group">
+                    <label for="fortuneWinnerOrderBy">Кто заказал фильм?</label>
+                    <div class="fortune-winner-order-row">
+                        <div class="user-picker-input">
+                            <input type="text" autocomplete="off" id="fortuneWinnerOrderBy" placeholder="Ник зрителя" required>
+                            <div class="user-picker-dropdown"></div>
+                        </div>
+                        <button id="fortuneWinnerSave" type="button" class="btn">В заказы</button>
+                    </div>
+                    <p id="fortuneWinnerSaveStatus" class="fortune-winner-save-status" aria-live="polite"></p>
+                </div>
+                <div class="fortune-winner-actions">
+                    <button id="fortuneWinnerWatch" type="button" class="btn">
+                        <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+                            <path d="M3 2.4a1 1 0 0 1 1.5-.86l9.4 5.6a1 1 0 0 1 0 1.72l-9.4 5.6a1 1 0 0 1-1.5-.86z"/>
+                        </svg>
+                        Смотреть
+                    </button>
+                    <button id="fortuneWinnerNew" type="button" class="btn">Новая рулетка</button>
+                </div>
             </div>
         </div>
     </div>
@@ -2230,13 +2240,20 @@
                             <div class="fortune-pointer" aria-hidden="true"></div>
                             <canvas id="wheelCanvas" width="800" height="800" aria-label="Колесо фортуны"
                                 role="img"></canvas>
+                            <div class="fortune-finalists" aria-hidden="true" hidden>
+                                <div class="fortune-finalist"><img alt=""><strong></strong></div>
+                                <div class="fortune-finalist"><img alt=""><strong></strong></div>
+                            </div>
                             <div class="fortune-wheel-center" aria-hidden="true">
                                 <img src="images/tomkruz.webp" alt="Эмблема колеса фортуны">
                             </div>
                             <div class="fortune-result-overlay" id="fortuneResultOverlay" aria-hidden="true">
-                                <div class="fortune-result-message" role="alert">
-                                    <strong id="fortuneResultName"></strong>
-                                    <span class="fortune-result-suffix"> выбывает</span>
+                                <div class="fortune-result-message" role="status">
+                                    <img id="fortuneResultPoster" alt="">
+                                    <div>
+                                        <span class="fortune-result-suffix">Выбывает</span>
+                                        <strong id="fortuneResultName"></strong>
+                                    </div>
                                 </div>
                             </div>
                         </div>

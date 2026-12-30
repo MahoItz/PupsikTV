@@ -55,7 +55,10 @@ function setup(
   );
   nodes.spinDurationInput.value = '1';
   const drawing = new Proxy(
-    { measureText: (text) => ({ width: text.length * 5 }) },
+    {
+      measureText: (text) => ({ width: text.length * 5 }),
+      createRadialGradient: () => ({ addColorStop() {} }),
+    },
     {
       get: (target, key) => target[key] || (() => {}),
     }
@@ -291,6 +294,34 @@ test('refresh during spin resumes the same elimination instead of drawing again'
   for (const label of ['Alpha', 'Beta', 'Gamma']) {
     assert.equal(restored.api.hasItem(label), first.api.hasItem(label));
   }
+});
+
+test('elimination stays locked through the reveal and resumes after reload', () => {
+  const first = setup();
+  first.add('Alpha', 'Beta', 'Gamma');
+  first.click('wheelCanvas');
+  first.finishSpin(1800);
+  assert.match(first.nodes.status.textContent, /Выбывает Alpha/);
+  first.click('clearBtn');
+  first.click('wheelCanvas');
+  assert.equal(first.count(), 3);
+  first.api.pauseSpin();
+  const resumed = setup(first.storage, { random: 0.9 });
+  resumed.api.handleMenuOpen();
+  resumed.finishSpin(1100);
+  assert.equal(resumed.count(), 3);
+  assert.equal(resumed.nodes.clearBtn.disabled, true);
+  resumed.finishSpin(650);
+  assert.equal(resumed.count(), 2);
+  assert.equal(resumed.api.hasItem('Alpha'), false);
+  assert.equal(resumed.randomCalls(), 0);
+  resumed.click('wheelCanvas');
+  resumed.finishSpin(2450);
+  assert.equal(resumed.winners.length, 0);
+  assert.equal(resumed.storage.has(storageKey), true);
+  resumed.finishSpin(1100);
+  assert.deepEqual(resumed.winners, ['Beta']);
+  assert.equal(resumed.storage.has(storageKey), false);
 });
 
 test('invalid snapshots and unavailable browser storage do not prevent playing', () => {
